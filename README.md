@@ -69,3 +69,7 @@ Menjalankan tes (perlu Node.js):
 ```powershell
 node --test
 ```
+
+## Lisensi
+
+[MIT](LICENSE). Bebas dipakai, diubah, dan dibagikan selama keterangan lisensinya ikut disertakan.
