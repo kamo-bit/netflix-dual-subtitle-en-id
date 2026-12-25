@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Netflix Dual Subtitle EN–ID",
+  "version": "0.3.0",
+  "description": "Menampilkan terjemahan Indonesia di bawah subtitle Inggris Netflix, lengkap dengan arti phrasal verb dan idiom.",
+  "minimum_chrome_version": "138",
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.mymemory.translated.net/*"],
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_title": "Subtitle EN–ID",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png" }
+  },
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.netflix.com/*"],
+      "js": ["dictionary.js", "expressions.js", "settings.js", "vocabulary.js", "translator.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

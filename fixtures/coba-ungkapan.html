@@ -1,0 +1,193 @@
+<!doctype html>
+<!-- Halaman untuk mencoba mesin ungkapan tanpa Netflix. Cukup klik dua kali. -->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coba mesin ungkapan</title>
+<style>
+  :root {
+    --bg: #141414;
+    --surface: #1f1f1f;
+    --line: #3a3a3a;
+    --text: #f2f2f2;
+    --muted: #b3b3b3;
+    --pv: #ffd23f;
+    --idiom: #7cc4ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+
+  label { display: block; margin: 24px 0 8px; font-weight: 600; }
+  textarea {
+    width: 100%;
+    min-height: 76px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+  }
+  textarea:focus-visible, button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .samples button {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .samples button:hover { background: var(--surface); }
+
+  .screen {
+    margin-top: 24px;
+    padding: 40px 16px 32px;
+    border-radius: 6px;
+    background: #000;
+    text-align: center;
+  }
+  .subtitle { font-size: 24px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+  .pv, .idiom { text-decoration: underline 3px; text-underline-offset: 6px; }
+  .pv { color: var(--pv); }
+  .idiom { color: var(--idiom); }
+  .legend { display: flex; justify-content: center; gap: 24px; margin-top: 24px; font-size: 14px; }
+
+  .results { list-style: none; margin: 8px 0 0; padding: 0; }
+  .results li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .results .meaning { font-size: 20px; line-height: 1.35; }
+  .results .base { font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Coba mesin ungkapan</h1>
+  <p class="muted">Tulis kalimat Inggris. Phrasal verb dan idiom di dalamnya akan ditandai beserta artinya.</p>
+
+  <label for="input">Kalimat Inggris</label>
+  <textarea id="input" spellcheck="false"></textarea>
+  <div class="samples" id="samples"></div>
+
+  <div class="screen">
+    <p class="subtitle" id="subtitle"></p>
+    <div class="legend">
+      <span class="pv">phrasal verb</span>
+      <span class="idiom">idiom</span>
+    </div>
+  </div>
+
+  <ul class="results" id="results" aria-live="polite"></ul>
+</main>
+
+<script src="../dictionary.js"></script>
+<script src="../expressions.js"></script>
+<script>
+  const SAMPLES = [
+    "The plane takes off in twenty minutes.",
+    "Take off your shoes.",
+    "I'd better take off, it's late.",
+    "She turned the guy from accounting down.",
+    "You're driving me crazy, stop pulling my leg.",
+    "I put the book on the table.",
+  ];
+
+  // Penjelasan untuk petunjuk yang bukan berupa kata.
+  const CLUES = {
+    "<orang>": "objeknya orang",
+    "<benda>": "objeknya benda",
+    "<objek>": "ada objek sesudahnya",
+    "<sela>": "objeknya berada di tengah",
+    "<sela-orang>": "objeknya orang",
+    "<akhir>": "tidak ada objek sesudahnya",
+    "<pelaku-orang>": "pelakunya orang",
+    "<lampau>": "kata kerjanya bentuk lampau",
+    "<perintah>": "kalimatnya perintah",
+  };
+
+  const input = document.getElementById("input");
+  const subtitle = document.getElementById("subtitle");
+  const results = document.getElementById("results");
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function explain(item) {
+    const others = item.meanings.filter((meaning) => meaning !== item.meaning);
+    const reason = !item.clue
+      ? "Arti yang paling umum."
+      : CLUES[item.clue]
+        ? `Dipilih karena ${CLUES[item.clue]}.`
+        : `Dipilih karena ada kata "${item.clue}".`;
+    if (!others.length) return "Hanya satu arti di kamus.";
+    return `${reason} Bisa juga: ${others.join("; ")}.`;
+  }
+
+  function showSubtitle(text, found) {
+    const ranges = found
+      .flatMap((item) => item.ranges.map((range) => ({ ...range, type: item.type })))
+      .sort((a, b) => a.start - b.start);
+    let position = 0;
+    subtitle.replaceChildren();
+    for (const { start, end, type } of ranges) {
+      subtitle.append(text.slice(position, start), element("span", type, text.slice(start, end)));
+      position = end;
+    }
+    subtitle.append(text.slice(position));
+  }
+
+  function showResults(text, found) {
+    results.replaceChildren(
+      ...found.map((item) => {
+        const row = document.createElement("li");
+        const line = element("p", "meaning", "");
+        line.append(element("span", `base ${item.type}`, item.base), ` = ${item.meaning}`);
+        row.append(line, element("p", "muted", explain(item)));
+        return row;
+      })
+    );
+    if (!found.length && text.trim()) {
+      results.append(element("li", "muted", "Tidak ada ungkapan yang dikenali di kalimat ini."));
+    }
+  }
+
+  function update() {
+    const found = NDS_EXPRESSIONS.findExpressions(input.value);
+    showSubtitle(input.value, found);
+    showResults(input.value, found);
+  }
+
+  for (const sample of SAMPLES) {
+    const button = element("button", "", sample);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      input.value = sample;
+      update();
+    });
+    document.getElementById("samples").append(button);
+  }
+
+  input.addEventListener("input", update);
+  input.value = "She gave up smoking, but it wasn't a piece of cake.";
+  update();
+</script>
+</body>
+</html>
