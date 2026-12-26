@@ -262,6 +262,7 @@
 
   const engine = globalThis.NDS_TRANSLATOR.createEngine({
     askOnline: (text) => chrome.runtime.sendMessage({ type: "nds-translate-online", text }),
+    polish: globalThis.NDS_WORDING.translate,
     onChange() {
       renderNotice();
       if (engine.getState().status === "ready" && line.text && !line.translation) translateLine();

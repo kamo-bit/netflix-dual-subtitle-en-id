@@ -43,7 +43,11 @@
   const PERSON_NOUNS = words(
     "mom mum dad mother father brother sister son daughter wife husband kid kids boy girl guy guys " +
       "man woman men women friend friends boss cop cops people parents baby child children doctor " +
-      "client clients suspect neighbor neighbors roommate girlfriend boyfriend uncle aunt cousin"
+      "client clients suspect neighbor neighbors roommate girlfriend boyfriend uncle aunt cousin " +
+      "grandma grandpa grandmother grandfather professor producer producers director department audience nephew niece ex bride groom partner family crew team staff teacher student students nurse nurses " +
+      "waiter waitress officer officers detective lawyer lawyers judge reporter reporters witness guard guards soldier " +
+      "soldiers captain coach king queen prince princess enemy customer customers tenant tenants employee employees " +
+      "worker workers stranger strangers"
   );
 
   const PARTICLES = words(
@@ -71,7 +75,7 @@
       "again now then already today tonight tomorrow yesterday soon later sometime anymore forever " +
       "here there right please too either anyway first instead together alone yet once twice " +
       "just really only every like than who that where how why early late fast quickly home by about between " +
-      "on in up down over through behind around inside outside"
+      "on in up down over through behind around inside outside during"
   );
   const VOCATIVES = words(
     "man guys baby honey dude everybody everyone boys girls kids people folks sweetheart bro buddy you mom dad"
@@ -558,6 +562,9 @@
         CONTINUATION.has(after[0].lower) ||
         VOCATIVES.has(after[0].lower) ||
         isTimePhrase(tokens, found.next));
+    // "Is he hitting on you?": sesudah kata depan, "you" itu objek, bukan panggilan.
+    const isTarget = found.object.length === 0 && after.length > 0 && !entry.separable && !entry.intransitive && VOCATIVES.has(after[0].lower);
+    const target = { person: isPerson || isTarget, alone: isAlone && !isTarget };
     const first = tokens[found.core[0]];
     const verb = entry.pattern[0].word;
     const personActs = hasPersonSubject(tokens, found.core[0]);
@@ -575,12 +582,12 @@
 
     for (const { choice, cues } of entry.context) {
       const tag = Object.keys(tags).find((name) => cues.has(name) && tags[name]);
-      if (tag) return { meaning: choice, clue: tag };
-      if (after[0] && cues.has(">" + after[0].lower)) return { meaning: choice, clue: after[0].lower };
+      if (tag) return { meaning: choice, clue: tag, ...target };
+      if (after[0] && cues.has(">" + after[0].lower)) return { meaning: choice, clue: after[0].lower, ...target };
       const cue = tokens.find((token, i) => !found.core.includes(i) && has(token, cues));
-      if (cue) return { meaning: choice, clue: cue.lower };
+      if (cue) return { meaning: choice, clue: cue.lower, ...target };
     }
-    return { meaning: entry.meanings[0], clue: null };
+    return { meaning: entry.meanings[0], clue: null, ...target };
   }
 
   // ---------- Hasil akhir ----------
@@ -608,6 +615,10 @@
    *   meanings   : semua arti di kamus
    *   clue       : kata atau tanda yang menentukan arti, null bila memakai arti umum
    *   ranges     : bagian yang perlu diberi warna
+   *   first      : urutan kata pertamanya di tokenize(text)
+   *   object     : posisi { start, end } objek di tengah, atau null
+   *   person     : objeknya orang
+   *   alone      : tidak ada objek sama sekali
    */
   function findExpressions(text) {
     const tokens = tokenize(String(text || ""));
@@ -658,6 +669,10 @@
           ...chooseMeaning(tokens, entry, found),
           meanings: entry.meanings,
           ranges: highlightRanges(tokens, found.core),
+          first: found.core[0],
+          object: found.object.length
+            ? { start: found.object[0].start, end: found.object[found.object.length - 1].end }
+            : null,
         };
       })
       .sort((a, b) => a.start - b.start);

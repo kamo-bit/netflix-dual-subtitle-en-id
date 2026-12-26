@@ -134,3 +134,14 @@ test("dialog dua orang tetap dua baris dan diterjemahkan satu per satu", async (
   assert.equal(await engine.translateLine("-Need help?\n- No."), "- id:Need help?\n- id:No.");
   assert.equal(api.calls.translate.length, 2);
 });
+
+test("polish merapikan baris subtitle, tetapi tidak menyentuh arti kata lepas", async () => {
+  const api = fakeApi();
+  const polish = async (sentence, ask) => (sentence === "Easy." ? "Tenang." : `(${await ask(sentence)})`);
+  const engine = createEngine({ api, askOnline: noOnline, polish });
+  await engine.start();
+  assert.equal(await engine.translateLine("- Easy.\n- Hi"), "- Tenang.\n- (id:Hi)");
+  assert.equal(await engine.translateLine("Hi"), "(id:Hi)");
+  assert.equal(await engine.translate("Hi"), "id:Hi");
+  assert.deepEqual(api.calls.translate, ["Hi"]);
+});

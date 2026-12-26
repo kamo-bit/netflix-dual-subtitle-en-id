@@ -19,8 +19,16 @@
   const ONLINE_PAUSE = { quota: 60 * 60 * 1000, network: 30 * 1000 };
 
   // askOnline(text) -> { ok: true, text } atau { ok: false, reason: "quota" | "network" }
-  function createEngine({ api = globalThis.Translator, askOnline, onChange = () => {}, now = Date.now }) {
-    const cache = new Map();
+  // polish(kalimat, translate): merapikan terjemahan satu kalimat (lihat wording.js).
+  function createEngine({
+    api = globalThis.Translator,
+    askOnline,
+    onChange = () => {},
+    now = Date.now,
+    polish = (sentence, ask) => ask(sentence),
+  }) {
+    const cache = new Map(); // jawaban mesin
+    const lines = new Map(); // baris subtitle yang sudah jadi
     let translator = null;
     let status = "checking";
     let progress = 0;
@@ -85,10 +93,10 @@
 
     // ---------- Menerjemahkan ----------
 
-    function remember(text, translation) {
-      cache.delete(text);
-      cache.set(text, translation);
-      if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
+    function remember(store, text, translation) {
+      store.delete(text);
+      store.set(text, translation);
+      if (store.size > CACHE_LIMIT) store.delete(store.keys().next().value);
       return translation;
     }
 
@@ -100,7 +108,7 @@
           onlineProblem = null;
           onChange();
         }
-        return remember(text, answer.text);
+        return remember(cache, text, answer.text);
       }
       const reason = answer && answer.reason === "quota" ? "quota" : "network";
       onlineRetryAt = now() + ONLINE_PAUSE[reason];
@@ -109,9 +117,9 @@
       return null;
     }
 
-    // Mengembalikan terjemahan, atau null bila belum bisa.
+    // Terjemahan mesin apa adanya, atau null bila belum bisa.
     async function translate(text) {
-      if (cache.has(text)) return remember(text, cache.get(text));
+      if (cache.has(text)) return remember(cache, text, cache.get(text));
       // Tunggu pemeriksaan awal, supaya baris pertama tidak dikirim ke layanan
       // online padahal komputer ini sebenarnya bisa menerjemahkan sendiri.
       if (status === "checking" && starting) {
@@ -119,7 +127,7 @@
       }
       if (translator) {
         try {
-          return remember(text, await translator.translate(text));
+          return remember(cache, text, await translator.translate(text));
         } catch {
           // Misalnya paket bahasa baru saja dihapus Chrome. Periksa ulang.
           translator = null;
@@ -142,11 +150,11 @@
       const turns = await Promise.all(
         text.split("\n").map(async (turn) => {
           const [, dash, sentence] = turn.match(/^([-–]\s*)?(.*)$/);
-          const translation = await translate(sentence);
+          const translation = await polish(sentence, translate);
           return translation && (dash ? "- " : "") + translation;
         })
       );
-      return turns.every(Boolean) ? remember(text, turns.join("\n")) : null;
+      return turns.every(Boolean) ? remember(lines, text, turns.join("\n")) : null;
     }
 
     async function runQueue() {
@@ -160,7 +168,7 @@
     }
 
     function translateLine(text) {
-      if (cache.has(text)) return translate(text);
+      if (lines.has(text)) return Promise.resolve(remember(lines, text, lines.get(text)));
       return new Promise((resolve) => {
         if (waiting) waiting.resolve(null);
         waiting = { text, resolve };

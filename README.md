@@ -62,6 +62,16 @@ Di panel arti ada tombol pengeras suara untuk kata dan untuk kalimatnya. Klik pe
 
 Ada dialog yang terlewat? Tekan **H** saat menonton. Video berhenti dan 20 baris terakhir muncul bersama terjemahannya. Setiap katanya bisa diklik, juga tanpa mode belajar. Tekan **H** lagi untuk lanjut menonton. Tombol yang sama ada di popup ekstensi.
 
+## Terjemahan yang dirapikan
+
+Mesin terjemahan Chrome sering menerjemahkan ungkapan kata per kata, dan berganti-ganti antara "Anda" dan "kamu". Ekstensi ini membantunya dengan tiga cara:
+
+- **Ucapan pendek** yang umum memakai terjemahan yang sudah ditulis tangan: "My bad." menjadi "Salahku."
+- **Ungkapan di dalam kalimat** diganti dulu dengan bahasa Inggris yang lugas, baru diterjemahkan. "He ripped you off" dibaca mesin sebagai "He cheated you", sehingga hasilnya "Dia menipumu".
+- **Sapaan** selalu memakai aku dan kamu.
+
+Subtitle Inggris dan petunjuk ungkapan tetap menampilkan kalimat aslinya.
+
 ## Latihan kata
 
 Klik **Latihan** di popup atau di daftar kata. Kalimat dari filmnya muncul dengan kata yang dikosongkan, bersama artinya. Tebak katanya, klik **Lihat jawaban**, lalu pilih **Ingat** atau **Lupa**.
@@ -91,7 +101,9 @@ Kata yang sudah ada di daftar tidak menjadi ganda. File yang pernah disimpan ula
 
 ## Batasan
 
-- Terjemahan mesin bisa salah, terutama untuk candaan dan kalimat pendek.
+- Terjemahan mesin bisa salah, terutama untuk candaan dan kalimat yang bergantung pada adegannya.
+- Sapaannya selalu aku dan kamu, juga di adegan resmi seperti ruang sidang atau istana.
+- Ungkapan yang dipakai dalam arti harfiah kadang tetap dianggap ungkapan, jadi terjemahannya bisa meleset.
 - Ungkapan dikenali dari kamus berisi 5.529 entri. Yang tidak ada di kamus tidak ditandai, dan yang ditandai kadang keliru.
 - Arti kata yang diklik diambil dari kamus berisi sekitar 2.000 kata dan dipilih otomatis menurut kalimatnya, jadi kadang meleset. Kata di luar kamus memakai terjemahan mesin.
 - Pengucapan memakai suara komputer, bukan suara aktornya. Kata yang punya dua bunyi, seperti "read", bisa dibacakan dengan bunyi yang lain bila didengar sendirian.
