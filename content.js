@@ -19,9 +19,24 @@
   const CHECK_EVERY = 1000; // ms, pengaman bila Netflix mengganti pemutarnya
   const MAX_CHIPS = 3;
   const BASE_HEIGHT = 720; // px, di atas tinggi ini huruf ikut membesar
-  const REVEAL_KEY = "b"; // membuka terjemahan di mode buram
+  // Tombol pintas. Yang sudah dipakai Netflix: Enter, Spasi, Esc, panah, F, M, dan S.
+  const ENABLE_KEY = "t"; // mematikan dan menyalakan ekstensi
+  const STUDY_KEY = "k"; // mode belajar
+  const BLUR_KEY = "b"; // membuka terjemahan yang tersamar, dengan Shift: mode buram
+  const PAUSE_KEY = "j"; // jeda otomatis
   const HISTORY_KEY = "h"; // membuka dan menutup riwayat dialog
+  const TOAST_TIME = 3000; // ms
+  const JUMP_TIME = 1000; // ms, baris yang berganti sesudah film digeser bukan baris yang selesai
   const HISTORY_LIMIT = 20; // baris
+  const TOGGLE_TEXT = {
+    enabled: { on: "Ekstensi menyala.", off: "Ekstensi dimatikan. Tekan T untuk menyalakannya lagi." },
+    studyMode: { on: "Mode belajar menyala. Klik kata di subtitle untuk melihat artinya.", off: "Mode belajar dimatikan." },
+    blurTranslation: { on: "Mode buram menyala. Tekan B untuk melihat terjemahan.", off: "Mode buram dimatikan." },
+    autoPause: {
+      on: "Jeda otomatis menyala. Tekan Spasi untuk lanjut ke baris berikutnya.",
+      off: "Jeda otomatis dimatikan.",
+    },
+  };
   const TYPE_NAME = { pv: "phrasal verb", idiom: "idiom" };
 
   const { findExpressions } = globalThis.NDS_EXPRESSIONS;
@@ -39,7 +54,9 @@
   let lastLineAt = 0;
   let noticeClosed = null; // pesan yang sudah ditutup pengguna
   let panel = null;
-  let pausedByUs = false;
+  let pausedByUs = false; // berhenti karena panel atau riwayat dibuka
+  let held = false; // berhenti karena jeda otomatis, baris yang selesai masih tampil
+  let jumpedAt = 0; // kapan film terakhir digeser maju atau mundur
   let revealed = false; // mode buram: baris ini sudah dibuka
   let saved = new Map(); // kata yang pernah disimpan -> simpanannya
   let engineStarted = false; // mesin baru disiapkan saat pemutar pertama kali terbuka
@@ -95,14 +112,49 @@
   }
 
   function onKeyDown(event) {
-    if (!root.isConnected || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target.closest?.("input, textarea, select, [contenteditable]")) return; // sedang mengetik
+    if (event.key === " ") return onSpace(event);
+    if (event.repeat) return;
     const key = event.key?.toLowerCase();
-    if (key === REVEAL_KEY && settings.blurTranslation && line.display) reveal(!revealed);
+    // Satu-satunya tombol yang berlaku saat ekstensi dimatikan.
+    if (key === ENABLE_KEY && findPlayer()) toggleSetting("enabled");
+    if (!root.isConnected) return;
+    if (key === STUDY_KEY) toggleSetting("studyMode");
+    if (key === PAUSE_KEY) toggleSetting("autoPause");
+    if (key === BLUR_KEY && event.shiftKey) toggleSetting("blurTranslation");
+    else if (key === BLUR_KEY && settings.blurTranslation && line.display) reveal(!revealed);
     if (key === HISTORY_KEY && lastLineAt) {
       if (historyPanel) closeHistory();
       else openHistory();
     }
+  }
+
+  // Popup tidak bisa dibuka saat layar penuh, jadi pengaturan ini juga punya tombol.
+  // Perubahannya diterapkan oleh applySettings, sama seperti dari popup.
+  async function toggleSetting(name) {
+    const on = !settings[name];
+    try {
+      await globalThis.NDS_SETTINGS.save({ [name]: on });
+      showToast(TOGGLE_TEXT[name][on ? "on" : "off"]);
+    } catch {
+      showToast("Pengaturannya gagal disimpan. Coba lagi.");
+    }
+  }
+
+  // Pesan singkat di atas video. Terpisah dari root, supaya tetap terlihat
+  // saat ekstensinya baru saja dimatikan.
+  const toast = element("div", "nds-toast");
+  toast.setAttribute("role", "status");
+  let toastTimer = null;
+  function showToast(text) {
+    const found = findPlayer();
+    if (!found) return;
+    toast.style.setProperty("--nds-scale", screenScale(window.innerHeight).toFixed(2));
+    overlayParent(found).append(toast);
+    toast.textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.remove(), TOAST_TIME);
   }
 
   indonesian.addEventListener("click", () => reveal(true));
@@ -173,8 +225,11 @@
   function update() {
     timer = null;
     if (!root.isConnected) return;
+    if (held && findVideo()?.paused) return layout(); // tunggu sampai video jalan lagi
+    release();
     const display = readSubtitle();
     if (display === line.display) return layout(); // mungkin kontrol Netflix muncul atau hilang
+    if (settings.autoPause && lineFinished(display)) return hold();
 
     line = createLine(display);
     if (display) lastLineAt = Date.now();
@@ -212,6 +267,80 @@
       if (engine.getState().status === "ready" && line.text && !line.translation) translateLine();
     },
   });
+
+  // ---------- Jeda otomatis ----------
+
+  // Netflix tidak memberi tahu kapan sebuah baris akan selesai. Jadi video dihentikan
+  // begitu teksnya hilang atau berganti, dan baris yang selesai tetap ditampilkan.
+  function lineFinished(next) {
+    const video = findVideo();
+    return (
+      !line.wasHeld &&
+      hasSpeech(line) &&
+      !next.includes(line.display) && // barisnya hanya bertambah, belum selesai
+      Boolean(video) && !video.paused && !video.seeking &&
+      Date.now() - jumpedAt > JUMP_TIME
+    );
+  }
+
+  function hold() {
+    held = true;
+    line.wasHeld = true;
+    root.classList.add("nds-held");
+    findVideo().pause();
+    layout();
+  }
+
+  function release() {
+    held = false;
+    root.classList.remove("nds-held");
+  }
+
+  // Lewat Spasi, tombol Lanjut, atau klik pada video: semuanya sampai di sini.
+  function onPlay(event) {
+    if (!held || event.target !== findVideo()) return;
+    release();
+    scheduleUpdate();
+  }
+
+  function onJump(event) {
+    if (event.target !== findVideo()) return;
+    jumpedAt = Date.now();
+    line.wasHeld = false; // dimundurkan? Baris yang sama akan selesai sekali lagi
+    if (!held) return;
+    release(); // film digeser saat sedang berhenti, jadi tampilkan baris di posisi baru
+    scheduleUpdate();
+  }
+
+  // Saat jeda otomatis, Spasi kita tangani sendiri dan tidak diteruskan ke Netflix.
+  // Kalau keduanya bertindak, video bisa langsung berhenti lagi.
+  let spaceTaken = false;
+  function onSpace(event) {
+    if (root.contains(event.target)) return; // Spasi di tombol kita berarti mengkliknya
+    if (!event.repeat) {
+      spaceTaken = held;
+      if (held) playVideo();
+    }
+    if (spaceTaken) keepFromNetflix(event);
+  }
+
+  function onKeyUp(event) {
+    if (event.key !== " " || !spaceTaken) return;
+    spaceTaken = false;
+    keepFromNetflix(event);
+  }
+
+  function keepFromNetflix(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
+  // Musik dan keterangan seperti "[door opens]" bukan ucapan.
+  const hasSpeech = (source) => /[a-z0-9]/i.test(speech.cleanText(source.display));
+
+  // Selama jeda otomatis menyala, kalimat Inggrisnya selalu kita yang menampilkan
+  // seperti di mode belajar. Kalau tidak, kalimatnya hilang atau bergeser saat berhenti.
+  const showsEnglish = () => settings.studyMode || settings.autoPause;
 
   // ---------- Menampilkan baris ----------
 
@@ -302,10 +431,12 @@
     chips.replaceChildren();
     english.replaceChildren();
     if (line.display) {
-      if (settings.studyMode) renderEnglish(english, line);
+      if (showsEnglish()) renderEnglish(english, line);
       if (settings.showExpressions) {
         chips.append(...line.expressions.slice(0, MAX_CHIPS).map(chip));
       }
+      // Selalu dipasang, dan baru terlihat saat berhenti, supaya kalimatnya tidak bergeser.
+      if (settings.autoPause) chips.append(button("nds-chip nds-continue", "Lanjut (Spasi)", playVideo));
       markSaved();
     }
     renderNotice();
@@ -351,13 +482,15 @@
     return lowest;
   }
 
+  // Subtitle Netflix membesar mengikuti layar, jadi huruf kita juga.
+  const screenScale = (height) => Math.max(1, height / BASE_HEIGHT);
+
   let lift = 0; // seberapa jauh subtitle asli digeser ke atas (px)
 
   function layout() {
     if (!root.isConnected || !line.display) return;
     const height = root.clientHeight;
-    // Subtitle Netflix membesar mengikuti layar, jadi huruf kita juga.
-    const scale = Math.max(1, height / BASE_HEIGHT);
+    const scale = screenScale(height);
     const fontSize = Math.round(settings.fontSize * scale);
     root.style.setProperty("--nds-scale", scale.toFixed(2));
     root.style.setProperty("--nds-size", `${fontSize}px`);
@@ -370,7 +503,7 @@
 
     let top;
     let nextLift = 0;
-    const original = settings.studyMode ? null : subtitleRect();
+    const original = showsEnglish() ? null : subtitleRect();
     if (!original) {
       top = Math.min(height * 0.92, floor) - boxHeight;
     } else {
@@ -478,12 +611,16 @@
     }
   }
 
-  function resumeVideo() {
-    if (!pausedByUs || panel || historyPanel) return;
-    pausedByUs = false;
+  function playVideo() {
     const video = findVideo();
     // Browser boleh menolak memutar ulang; pengguna tinggal menekan play.
     if (video) Promise.resolve(video.play()).catch(() => {});
+  }
+
+  function resumeVideo() {
+    if (!pausedByUs || panel || historyPanel) return;
+    pausedByUs = false;
+    playVideo();
   }
 
   function closePanel() {
@@ -680,7 +817,7 @@
 
   // Hanya diingat selama film terbuka, tidak pernah disimpan ke komputer.
   function remember(source) {
-    if (!/[a-z0-9]/i.test(speech.cleanText(source.display))) return; // musik atau "[door opens]"
+    if (!hasSpeech(source)) return;
     if (location.pathname !== historyPage) history = [];
     historyPage = location.pathname;
     // Setelah film dimundurkan, baris sesudah titik ini akan tampil lagi.
@@ -760,6 +897,12 @@
     if (changes.some((change) => !root.contains(change.target))) scheduleUpdate();
   });
 
+  // Saat layar penuh, hanya isi elemen layar penuh yang terlihat.
+  function overlayParent(found) {
+    const full = document.fullscreenElement;
+    return full && full.nodeName !== "VIDEO" && !full.contains(found) ? full : found;
+  }
+
   function mount() {
     const found = settings.enabled ? findPlayer() : null;
     if (!found) return unmount();
@@ -773,9 +916,7 @@
       observer.observe(found, { subtree: true, childList: true, characterData: true });
       player = found;
     }
-    // Saat layar penuh, hanya isi elemen layar penuh yang terlihat.
-    const full = document.fullscreenElement;
-    const parent = full && full.nodeName !== "VIDEO" && !full.contains(found) ? full : found;
+    const parent = overlayParent(found);
     if (root.parentElement !== parent) {
       // Tepat setelah bagian video: di atas kontrol, tetapi di bawah menu Netflix.
       const view = parent.querySelector(`:scope > ${SELECTORS.playerView}`);
@@ -791,6 +932,7 @@
     closeHistory();
     closePanel();
     history = [];
+    release();
     if (!root.isConnected && !line.display) return;
     root.remove();
     line = createLine("");
@@ -801,7 +943,7 @@
 
   function applyLook() {
     html.classList.add("nds-on");
-    html.classList.toggle("nds-study", settings.studyMode);
+    html.classList.toggle("nds-study", showsEnglish());
     root.classList.toggle("nds-above", settings.position === "above");
     root.classList.toggle("nds-blur", settings.blurTranslation);
   }
@@ -815,7 +957,8 @@
   async function applySettings() {
     settings = await globalThis.NDS_SETTINGS.load();
     engine.allowOnline(settings.onlineFallback);
-    if (!settings.studyMode && panel && !settings.showExpressions) closePanel();
+    if (held && !(settings.enabled && settings.autoPause)) playVideo();
+    if (!showsEnglish() && panel && !settings.showExpressions) closePanel();
     mount();
     if (root.isConnected) {
       update();
@@ -858,6 +1001,10 @@
   window.addEventListener("resize", scheduleLayout);
   document.addEventListener("mousemove", scheduleLayout, { passive: true });
   document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("keyup", onKeyUp, true);
+  document.addEventListener("play", onPlay, true);
+  document.addEventListener("seeking", onJump, true);
+  document.addEventListener("seeked", onJump, true);
   chrome.runtime.onMessage.addListener(onMessage);
   chrome.storage.onChanged.addListener(onStorageChanged);
 
@@ -867,6 +1014,11 @@
     window.removeEventListener("resize", scheduleLayout);
     document.removeEventListener("mousemove", scheduleLayout);
     document.removeEventListener("keydown", onKeyDown, true);
+    document.removeEventListener("keyup", onKeyUp, true);
+    document.removeEventListener("play", onPlay, true);
+    document.removeEventListener("seeking", onJump, true);
+    document.removeEventListener("seeked", onJump, true);
+    toast.remove();
     unmount();
   }
 

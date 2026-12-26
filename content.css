@@ -96,16 +96,37 @@
 .nds-root .nds-chip.nds-idiom { color: var(--nds-blue); }
 .nds-root .nds-chip:hover { background: #000; }
 
+/* Jeda otomatis: tombolnya selalu memakai tempat, tetapi baru terlihat saat berhenti. */
+.nds-root:not(.nds-held) .nds-continue { visibility: hidden; }
+
 /* ---------- Mode buram ---------- */
 
 /* Tersamar sampai kursor diarahkan ke terjemahan atau petunjuk, atau barisnya
    dibuka dengan tombol. Kursor di atas kata Inggris tidak membuka apa pun. */
 .nds-blur .nds-indonesian { pointer-events: auto; cursor: pointer; }
-.nds-blur:not(.nds-revealed) .nds-box:not(:has(.nds-indonesian:hover, .nds-chip:hover)) .nds-secret {
+.nds-blur:not(.nds-revealed) .nds-box:not(:has(.nds-indonesian:hover, .nds-chip:not(.nds-continue):hover)) .nds-secret {
   filter: blur(0.35em);
 }
 
 /* ---------- Pesan di atas ---------- */
+
+/* Pesan singkat setelah tombol pintas ditekan. Letaknya di luar .nds-root. */
+.nds-toast {
+  position: fixed;
+  top: 30%;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(560px, 80vw / var(--nds-scale));
+  zoom: var(--nds-scale);
+  padding: 12px 18px;
+  border-radius: 6px;
+  background: rgb(20 20 20 / 0.94);
+  color: #fff;
+  font: 16px/1.45 "Netflix Sans", "Segoe UI", Arial, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
 
 .nds-notice {
   position: absolute;

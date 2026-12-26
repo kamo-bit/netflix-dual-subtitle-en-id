@@ -20,9 +20,9 @@ test("CSV aman untuk koma, tanda kutip, baris baru, dan rumus Excel", () => {
     { word: "hi", meaning: "hai", sentence: "- Hi. - Hello.", translation: "=1+1" },
   ]);
   const rows = csv.trimEnd().split("\r\n");
-  assert.equal(rows[0], '"kata","arti","kalimat","terjemahan","waktu simpan"');
-  assert.equal(rows[1], '"give up","menyerah; berhenti","She said, ""No.""","Dia bilang, ""Tidak.""","2026-12-25"');
-  assert.equal(rows[2], '"hi","hai","Hi. - Hello.","1+1",""');
+  assert.equal(rows[0], '"kata","arti","kalimat","terjemahan","waktu simpan","tahap latihan","latihan berikutnya"');
+  assert.equal(rows[1], '"give up","menyerah; berhenti","She said, ""No.""","Dia bilang, ""Tidak.""","2026-12-25","",""');
+  assert.equal(rows[2], '"hi","hai","Hi. - Hello.","1+1","","",""');
 });
 
 test("teks dipotong menurut byte, di batas kata", () => {

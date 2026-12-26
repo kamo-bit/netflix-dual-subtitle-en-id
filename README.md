@@ -17,7 +17,7 @@ Proyek ini tidak dibuat, didukung, atau berafiliasi dengan Netflix.
 4. Klik **Load unpacked**, lalu pilih folder hasil ekstrak yang berisi `manifest.json`.
 5. Kalau Netflix sudah terbuka, muat ulang halamannya (F5).
 
-Jangan memindahkan atau menghapus folder ini, karena Chrome membacanya langsung dari sini. Setelah isi foldernya berubah, klik tombol muat ulang pada kartu ekstensi, lalu muat ulang Netflix.
+Jangan memindahkan atau menghapus folder ini, karena Chrome membacanya langsung dari sini. Kalau terpaksa dipindah, [cadangkan dulu katamu](#mencadangkan-dan-memindahkan-kata). Setelah isi foldernya berubah, klik tombol muat ulang pada kartu ekstensi, lalu muat ulang Netflix.
 
 ## Cara pakai
 
@@ -31,18 +31,54 @@ Klik ikon ekstensi di pojok kanan atas Chrome untuk membuka pengaturan:
 |---|---|
 | Mode belajar | Setiap kata bisa diklik. Video berhenti, lalu muncul panel dengan arti yang paling cocok untuk kalimat itu, arti lainnya, dan tombol **Simpan**. |
 | Mode buram | Terjemahan dan arti ungkapan tersamar, supaya kamu membaca bahasa Inggrisnya dulu. Arahkan kursor ke terjemahan, atau tekan tombol **B**, untuk membukanya. Baris berikutnya tersamar lagi. |
+| Jeda otomatis | Video berhenti setelah tiap baris dialog, dan barisnya tetap tampil. Tekan **Spasi** atau klik **Lanjut** untuk meneruskan. Selama fitur ini menyala, setiap kata bisa diklik seperti di Mode belajar. |
 | Petunjuk ungkapan | Menampilkan atau menyembunyikan arti phrasal verb dan idiom. |
 | Letak terjemahan | Di bawah atau di atas subtitle Inggris. |
 | Ukuran huruf | 18 sampai 44 px. Di layar besar, huruf ikut membesar seperti subtitle Netflix. |
-| Terjemahan online cadangan | Memakai MyMemory selama terjemahan di komputer belum siap. |
-| Lihat daftar | Membuka semua kata tersimpan di tab baru. Di sana kamu bisa mencari, mengurutkan, dan menghapus satu per satu. |
-| Ekspor CSV | Mengunduh kata tersimpan sebagai `kata-netflix.csv`, bisa dibuka di Excel. |
+| Terjemahan online cadangan | Memakai MyMemory selama terjemahan di komputer belum siap. Klik tulisannya untuk mematikannya atau mengisi email. |
+| Latihan | Melatih kata yang sudah kamu simpan. Angkanya menunjukkan berapa kata yang siap dilatih hari ini. |
+| Lihat daftar | Membuka semua kata tersimpan di tab baru. Di sana kamu bisa mencari, mengurutkan, dan menghapus satu per satu, serta mengekspor dan mengimpor CSV. |
+
+### Tombol pintas
+
+Ikon ekstensi tidak terlihat saat layar penuh. Pakai tombol ini selama film terbuka:
+
+| Tombol | Gunanya |
+|---|---|
+| T | Mematikan ekstensi, tekan lagi untuk menyalakannya. |
+| K | Menyalakan atau mematikan Mode belajar. |
+| Shift+B | Menyalakan atau mematikan Mode buram. |
+| B | Di Mode buram: membuka atau menyamarkan terjemahan yang sedang tampil. |
+| J | Menyalakan atau mematikan Jeda otomatis. |
+| H | Membuka atau menutup riwayat dialog. |
+
+Pesan singkat di atas video memberi tahu apa yang baru berubah.
+
+### Kata tersimpan, pengucapan, dan riwayat
 
 Kata yang pernah disimpan diberi tanda saat muncul lagi, juga di film lain: hijau dengan garis titik-titik di mode belajar, dan centang pada petunjuk ungkapan. Klik katanya untuk melihat kalimat tempat kamu dulu menyimpannya.
 
 Di panel arti ada tombol pengeras suara untuk kata dan untuk kalimatnya. Klik pertama membacakan dengan kecepatan biasa, klik kedua lebih pelan.
 
 Ada dialog yang terlewat? Tekan **H** saat menonton. Video berhenti dan 20 baris terakhir muncul bersama terjemahannya. Setiap katanya bisa diklik, juga tanpa mode belajar. Tekan **H** lagi untuk lanjut menonton. Tombol yang sama ada di popup ekstensi.
+
+## Latihan kata
+
+Klik **Latihan** di popup atau di daftar kata. Kalimat dari filmnya muncul dengan kata yang dikosongkan, bersama artinya. Tebak katanya, klik **Lihat jawaban**, lalu pilih **Ingat** atau **Lupa**.
+
+- **Ingat:** katanya muncul lagi 3 hari kemudian, lalu 7, 14, 30, dan 60 hari, selama kamu terus ingat.
+- **Lupa:** katanya diulang di akhir putaran, lalu muncul lagi besok dan jaraknya mulai dari awal.
+
+Satu putaran berisi paling banyak 10 kata.
+
+## Mencadangkan dan memindahkan kata
+
+Kata tersimpan dan kemajuan latihanmu hanya ada di Chrome kamu. Semuanya hilang kalau ekstensinya dihapus, dan daftarnya mulai dari kosong kalau ekstensinya dipasang dari folder lain. Karena itu:
+
+1. Sesekali buka **Lihat daftar**, lalu klik **Ekspor CSV**. Kamu mendapat file `kata-netflix.csv`, yang juga bisa dibuka di Excel.
+2. Untuk memulihkan, klik **Impor CSV** di halaman yang sama, lalu pilih file itu.
+
+Kata yang sudah ada di daftar tidak menjadi ganda. File yang pernah disimpan ulang dengan Excel juga bisa dibaca.
 
 ## Ke mana teks subtitle dikirim
 
@@ -51,7 +87,7 @@ Ada dialog yang terlewat? Tekan **H** saat menonton. Video berhenti dan 20 baris
 - Pengucapan memakai suara yang ada di komputermu, jadi teksnya tidak dikirim ke mana-mana.
 - Riwayat dialog hanya diingat selama filmnya terbuka dan tidak disimpan.
 - Email di pengaturan boleh kosong. Kalau diisi, email disimpan di komputer ini dan ikut dikirim ke MyMemory untuk jatah yang lebih besar.
-- Kata tersimpan hanya ada di Chrome kamu, dan ikut terhapus kalau ekstensinya dihapus. Ekspor dulu kalau masih perlu.
+- Kata tersimpan dan hasil latihan hanya ada di Chrome kamu, tidak dikirim ke mana-mana.
 
 ## Batasan
 
@@ -59,6 +95,8 @@ Ada dialog yang terlewat? Tekan **H** saat menonton. Video berhenti dan 20 baris
 - Ungkapan dikenali dari kamus berisi 5.529 entri. Yang tidak ada di kamus tidak ditandai, dan yang ditandai kadang keliru.
 - Arti kata yang diklik diambil dari kamus berisi sekitar 2.000 kata dan dipilih otomatis menurut kalimatnya, jadi kadang meleset. Kata di luar kamus memakai terjemahan mesin.
 - Pengucapan memakai suara komputer, bukan suara aktornya. Kata yang punya dua bunyi, seperti "read", bisa dibacakan dengan bunyi yang lain bila didengar sendirian.
+- Netflix tidak memberi tahu kapan sebuah baris akan selesai, jadi jeda otomatis baru berhenti sesaat setelahnya. Kalau dialognya rapat, awal baris berikutnya bisa ikut terdengar.
+- Jeda otomatis berhenti di tiap baris subtitle. Kalimat panjang yang dibagi menjadi dua baris berarti dua kali berhenti.
 - Riwayat dialog hanya mencatat subtitle yang sempat tampil sejak film dibuka, dan tidak bisa dipakai untuk melompat ke adegannya.
 - Jatah MyMemory sekitar 5.000 huruf per hari, atau 50.000 dengan email. Satu film bisa menghabiskannya.
 - Subtitle berupa gambar tidak bisa dibaca. Pada subtitle English [CC], keterangan suara seperti "[door opens]" ikut diterjemahkan.

@@ -8,14 +8,19 @@
 
   // ---------- Pengaturan ----------
 
-  const SWITCHES = ["enabled", "studyMode", "blurTranslation", "showExpressions", "onlineFallback"];
+  const SWITCHES = ["enabled", "studyMode", "blurTranslation", "autoPause", "showExpressions", "onlineFallback"];
 
   function showSettings(settings) {
     for (const id of SWITCHES) $(id).checked = settings[id];
     $("position").value = settings.position;
     $("fontSize").value = settings.fontSize;
     $("fontSizeValue").textContent = `${settings.fontSize} px`;
-    $("emailRow").hidden = !settings.onlineFallback;
+    showOnline(settings.onlineFallback);
+  }
+
+  function showOnline(on) {
+    $("onlineState").textContent = on ? "menyala" : "mati";
+    $("emailRow").hidden = !on;
   }
 
   async function startSettings() {
@@ -26,7 +31,7 @@
     for (const id of SWITCHES) {
       $(id).addEventListener("change", (event) => {
         save({ [id]: event.target.checked });
-        if (id === "onlineFallback") $("emailRow").hidden = !event.target.checked;
+        if (id === "onlineFallback") showOnline(event.target.checked);
       });
     }
     $("position").addEventListener("change", (event) => save({ position: event.target.value }));
@@ -50,7 +55,7 @@
     $("email").addEventListener("change", (event) => {
       const valid = event.target.checkValidity();
       $("emailNote").textContent = valid
-        ? "Bila diisi, email ikut dikirim ke MyMemory."
+        ? "Boleh kosong. Bila diisi, email ikut dikirim ke MyMemory."
         : "Email belum lengkap, jadi belum disimpan.";
       if (valid) chrome.storage.local.set({ [EMAIL_KEY]: event.target.value.trim() });
     });
@@ -107,16 +112,19 @@
   // ---------- Kata tersimpan ----------
 
   async function showCount() {
-    const count = (await vocabulary.load()).length;
-    $("savedCount").textContent = count;
-    $("export").disabled = count === 0;
+    const items = await vocabulary.load();
+    const waiting = globalThis.NDS_REVIEW.ready(items).length;
+    $("savedCount").textContent = items.length;
+    $("practice").textContent = waiting ? `Latihan (${waiting})` : "Latihan";
+    $("practice").disabled = !items.length;
   }
 
-  $("export").addEventListener("click", vocabulary.download);
-  $("openList").addEventListener("click", () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL("saved.html") });
+  const openPage = (name) => () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL(name) });
     window.close();
-  });
+  };
+  $("openList").addEventListener("click", openPage("saved.html"));
+  $("practice").addEventListener("click", openPage("practice.html"));
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && vocabulary.KEY in changes) showCount();

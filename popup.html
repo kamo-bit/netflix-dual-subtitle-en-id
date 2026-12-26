@@ -45,7 +45,9 @@
   input[type="checkbox"]:checked::after { translate: 16px 0; background: #141414; }
   @media (prefers-reduced-motion: reduce) { input[type="checkbox"]::after { transition: none; } }
 
+  .keys { margin-top: 6px; }
   summary { cursor: pointer; }
+  details .row, #emailRow { margin-top: 10px; }
   input[type="email"] { width: 100%; margin-top: 6px; }
   input[type="range"] { flex: 1; min-width: 0; margin: 0; accent-color: var(--yellow); }
   output { min-width: 40px; text-align: right; }
@@ -53,7 +55,7 @@
 </head>
 <body>
   <div class="row">
-    <h1><label for="enabled">Subtitle EN–ID</label></h1>
+    <h1><label for="enabled">Subtitle EN–ID (T)</label></h1>
     <input type="checkbox" id="enabled">
   </div>
 
@@ -66,16 +68,22 @@
 
   <div class="group">
     <div class="row">
-      <label for="studyMode">Mode belajar
+      <label for="studyMode">Mode belajar (K)
         <span class="muted">Klik kata di subtitle untuk melihat artinya.</span>
       </label>
       <input type="checkbox" id="studyMode">
     </div>
     <div class="row">
-      <label for="blurTranslation">Mode buram
-        <span class="muted">Terjemahan tersamar. Arahkan kursor atau tekan B untuk melihatnya.</span>
+      <label for="blurTranslation">Mode buram (Shift+B)
+        <span class="muted">Terjemahan tersamar sampai kamu menekan B.</span>
       </label>
       <input type="checkbox" id="blurTranslation">
+    </div>
+    <div class="row">
+      <label for="autoPause">Jeda otomatis (J)
+        <span class="muted">Video berhenti setelah tiap baris dialog.</span>
+      </label>
+      <input type="checkbox" id="autoPause">
     </div>
     <div class="row">
       <label for="showExpressions">Petunjuk ungkapan
@@ -97,30 +105,34 @@
     </div>
   </div>
 
-  <div class="group">
+  <details class="group">
+    <summary>Terjemahan online cadangan: <span id="onlineState"></span></summary>
     <div class="row">
-      <label for="onlineFallback">Terjemahan online cadangan
+      <label for="onlineFallback">Pakai layanan MyMemory
         <span class="muted">Hanya bila terjemahan di komputer belum siap. Teks subtitle dikirim ke MyMemory.</span>
       </label>
       <input type="checkbox" id="onlineFallback">
     </div>
-    <details id="emailRow">
-      <summary>Tambah email untuk jatah lebih besar</summary>
-      <input type="email" id="email" aria-label="Email untuk MyMemory" autocomplete="off" spellcheck="false">
-      <p class="muted" id="emailNote">Bila diisi, email ikut dikirim ke MyMemory.</p>
-    </details>
-  </div>
+    <div id="emailRow">
+      <label for="email">Email untuk jatah lebih besar</label>
+      <input type="email" id="email" autocomplete="off" spellcheck="false">
+      <p class="muted" id="emailNote">Boleh kosong. Bila diisi, email ikut dikirim ke MyMemory.</p>
+    </div>
+  </details>
+
+  <p class="muted keys">Dalam kurung: tombol pintas saat menonton.</p>
 
   <div class="group">
     <div class="row center tight">
       <p><strong id="savedCount">0</strong> kata tersimpan</p>
       <button type="button" id="openList">Lihat daftar</button>
-      <button type="button" id="export">Ekspor CSV</button>
+      <button type="button" id="practice" class="primary">Latihan</button>
     </div>
   </div>
 
   <script src="settings.js"></script>
   <script src="vocabulary.js"></script>
+  <script src="review.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

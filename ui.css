@@ -1,4 +1,4 @@
-/* Tampilan bersama untuk popup (popup.html) dan daftar kata (saved.html). */
+/* Tampilan bersama untuk popup, daftar kata (saved.html), dan latihan (practice.html). */
 
 :root {
   color-scheme: dark;
@@ -43,5 +43,7 @@ button {
 button:hover { background: #4d4d4d; }
 button:disabled { background: #2b2b2b; color: #a8a8a8; cursor: default; }
 button.danger { color: var(--danger); }
+button.primary:enabled { background: #fff; color: #141414; font-weight: 600; }
+button.primary:enabled:hover { background: #dcdcdc; }
 :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 [hidden] { display: none !important; }

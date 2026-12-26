@@ -64,6 +64,69 @@ test("pencarian melihat kata, arti, kalimat, dan terjemahan", () => {
   assert.deepEqual(find("tidak ada"), []);
 });
 
+test("hasil latihan dicatat, kecuali katanya sudah dihapus", async () => {
+  fakeStorage({ [vocabulary.KEY]: [item("a"), item("b")] });
+  assert.equal(await vocabulary.update(item("a"), { step: 1, due: "2026-12-29" }), true);
+  assert.equal(await vocabulary.update(item("hilang"), { step: 1 }), false);
+  assert.deepEqual((await vocabulary.load()).map(({ step }) => step), [1, undefined]);
+});
+
+// ---------- CSV ----------
+
+const practiced = {
+  word: "give up",
+  meaning: "menyerah; berhenti dari",
+  sentence: 'He said, "Never give up," twice.',
+  translation: "Dia berkata, \"Jangan menyerah,\" dua kali.",
+  savedAt: "2026-12-26T01:00:00.000Z",
+  step: 2,
+  due: "2027-01-02",
+};
+const fresh = { ...item("leave", "She left."), savedAt: "2026-12-25T01:00:00.000Z" };
+
+test("isi CSV kembali utuh, termasuk kemajuan latihannya", () => {
+  assert.deepEqual(vocabulary.fromCsv("\ufeff" + vocabulary.toCsv([fresh, practiced])), [fresh, practiced]);
+});
+
+test("CSV yang disimpan ulang oleh Excel tetap terbaca", () => {
+  const list = vocabulary.fromCsv(
+    "kata;arti;kalimat;terjemahan;waktu simpan;tahap latihan;latihan berikutnya\r\n" +
+      'give up;"menyerah; berhenti";Never give up, John.;;2026-12-26T01:00:00.000Z;2;02/01/2027\r\n;;;;;;\r\n'
+  );
+  assert.equal(list.length, 1);
+  assert.equal(list[0].meaning, "menyerah; berhenti");
+  assert.equal(list[0].sentence, "Never give up, John.");
+  assert.equal(list[0].step, 2);
+  assert.equal("due" in list[0], false); // tanggalnya tidak jelas, jadi dianggap siap dilatih
+});
+
+test("CSV dari versi lama, tanpa kolom latihan, tetap terbaca", () => {
+  const [found] = vocabulary.fromCsv('"kata","arti","kalimat","terjemahan","waktu simpan"\r\n"leave","pergi","She left.","","rusak"\r\n');
+  assert.equal(found.word, "leave");
+  assert.equal("step" in found, false);
+  assert.ok(!Number.isNaN(Date.parse(found.savedAt)));
+});
+
+test("file lain ditolak", () => {
+  for (const text of ["", "halo", "nama,umur\nAni,20", "\u0000\u0001PK"]) {
+    assert.throws(() => vocabulary.fromCsv(text), /not-a-list/);
+  }
+});
+
+test("impor menambah yang belum ada dan tidak mengubah yang sudah ada", async () => {
+  const old = { ...item("wait", "- Wait!"), savedAt: "2026-12-24T01:00:00.000Z" };
+  fakeStorage({ [vocabulary.KEY]: [old, { ...practiced, step: 4, due: "2027-02-01" }] });
+  // Garis pembicara di awal kalimat hilang di CSV, tetapi tetap dikenali sebagai kata yang sama.
+  const file = vocabulary.fromCsv(vocabulary.toCsv([{ ...old, step: 1, due: "2026-12-29" }, practiced, fresh]));
+  assert.deepEqual(await vocabulary.merge(file), { added: 1, known: 2 });
+  assert.deepEqual(await vocabulary.load(), [
+    { ...old, step: 1, due: "2026-12-29" },
+    fresh,
+    { ...practiced, step: 4, due: "2027-02-01" },
+  ]);
+  assert.deepEqual(await vocabulary.merge(file), { added: 0, known: 3 });
+});
+
 test("simpanan dikelompokkan menurut kata, tanpa membedakan huruf besar", () => {
   const groups = vocabulary.groupByWord([item("Leave", "Leave!"), item("leave", "She left."), item("give up")]);
   assert.equal(groups.get("leave").length, 2);

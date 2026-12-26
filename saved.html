@@ -29,7 +29,7 @@
   .side .muted { display: block; margin-bottom: 6px; white-space: nowrap; }
   #message { padding: 32px 0; border-top: 1px solid var(--line); color: var(--muted); }
 
-  #undo {
+  #toast {
     position: fixed;
     bottom: 24px;
     left: 50%;
@@ -44,8 +44,8 @@
     color: #141414;
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
   }
-  #undo button { background: #141414; color: #f2f2f2; }
-  #undo :focus-visible { outline-color: #141414; }
+  #toast button { background: #141414; color: #f2f2f2; }
+  #toast :focus-visible { outline-color: #141414; }
 
   @media (max-width: 640px) {
     body { padding: 20px 16px 96px; }
@@ -57,7 +57,10 @@
 <body>
   <header>
     <h1>Kata tersimpan <span id="count" class="muted"></span></h1>
+    <button type="button" id="practice" class="primary">Latihan</button>
     <button type="button" id="export">Ekspor CSV</button>
+    <button type="button" id="import" title="Memasukkan lagi kata dari file hasil Ekspor CSV">Impor CSV</button>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
     <button type="button" id="clear" class="danger">Hapus semua</button>
   </header>
 
@@ -72,12 +75,13 @@
   <ul id="list"></ul>
   <p id="message" role="status" hidden></p>
 
-  <div id="undo" role="status" hidden>
-    <span id="undoText"></span>
+  <div id="toast" role="status" hidden>
+    <span id="toastText"></span>
     <button type="button" id="undoButton">Urungkan</button>
   </div>
 
   <script src="vocabulary.js"></script>
+  <script src="review.js"></script>
   <script src="saved.js"></script>
 </body>
 </html>

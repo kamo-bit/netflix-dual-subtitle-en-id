@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Netflix Dual Subtitle EN–ID",
-  "version": "0.8.0",
+  "version": "0.11.0",
   "description": "Menampilkan terjemahan Indonesia di bawah subtitle Inggris Netflix, lengkap dengan arti phrasal verb dan idiom.",
   "minimum_chrome_version": "138",
   "permissions": ["storage"],

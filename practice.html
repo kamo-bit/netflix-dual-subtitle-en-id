@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Latihan kata</title>
+<link rel="icon" href="icons/48.png">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { max-width: 680px; margin: 0 auto; padding: 32px 24px; font-size: 16px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
+  h1 { flex: 1; font-size: 26px; line-height: 1.3; }
+
+  #card, #end { overflow-wrap: anywhere; }
+  #meaning { color: var(--muted); }
+  #sentence { margin: 12px 0 8px; font-size: 28px; line-height: 1.5; }
+  #translation { color: #ffe58a; }
+  .blank { display: inline-block; width: 3em; border-bottom: 2px solid var(--muted); }
+  .blank::before { content: "\200b"; }
+  .answer { color: #8ff0a4; font-weight: 700; }
+
+  #answer { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+  #answer:focus { outline: none; }
+  #word { font-size: 22px; font-weight: 700; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #sound { margin-top: 8px; }
+  #show, .result button { min-height: 48px; padding: 8px 20px; font-size: 16px; }
+  #show { margin-top: 28px; }
+  .result { margin-top: 28px; }
+  .result button { flex: 1; }
+  .result small { display: block; font-size: 13px; font-weight: 400; }
+  #problem { margin-top: 12px; color: var(--danger); }
+  .hint { margin-top: 12px; }
+
+  #endTitle { font-size: 20px; font-weight: 700; }
+  #endText { margin-top: 6px; color: var(--muted); }
+  #more { margin-top: 20px; }
+
+  @media (max-width: 480px) {
+    body { padding: 20px 16px; }
+    header { margin-bottom: 24px; }
+    #sentence { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Latihan kata</h1>
+    <span id="left" class="muted"></span>
+    <button type="button" id="openList">Daftar kata</button>
+  </header>
+
+  <main id="card" hidden>
+    <p id="meaning"></p>
+    <p id="sentence" lang="en"></p>
+    <p id="translation"></p>
+
+    <button type="button" id="show" class="primary">Lihat jawaban</button>
+
+    <div id="answer" tabindex="-1" hidden>
+      <p id="word" lang="en"></p>
+      <div class="buttons">
+        <button type="button" id="hearWord">Dengarkan kata</button>
+        <button type="button" id="hearSentence">Dengarkan kalimat</button>
+      </div>
+      <p id="sound" class="muted" role="status"></p>
+      <div class="buttons result">
+        <button type="button" id="forgot">Lupa<small id="forgotWait"></small></button>
+        <button type="button" id="remembered">Ingat<small id="rememberedWait"></small></button>
+      </div>
+      <p id="problem" role="alert"></p>
+      <p class="muted hint">Di keyboard: 1 untuk Lupa, 2 untuk Ingat.</p>
+    </div>
+  </main>
+
+  <main id="end" role="status" hidden>
+    <p id="endTitle"></p>
+    <p id="endText"></p>
+    <button type="button" id="more" class="primary">Lanjut latihan</button>
+  </main>
+
+  <script src="dictionary.js"></script>
+  <script src="expressions.js"></script>
+  <script src="words.js"></script>
+  <script src="meanings.js"></script>
+  <script src="vocabulary.js"></script>
+  <script src="speech.js"></script>
+  <script src="review.js"></script>
+  <script src="practice.js"></script>
+</body>
+</html>

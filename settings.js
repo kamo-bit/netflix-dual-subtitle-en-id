@@ -6,6 +6,7 @@
     studyMode: false, // kata bisa diklik
     showExpressions: true, // petunjuk phrasal verb dan idiom
     blurTranslation: false, // terjemahan tersamar sampai dibuka
+    autoPause: false, // video berhenti setelah tiap baris
     position: "below", // "below" atau "above"
     fontSize: 28,
     onlineFallback: true, // pakai MyMemory bila terjemahan di komputer belum siap

@@ -98,6 +98,13 @@
   }
 
   build();
+  // Seperti Netflix: Spasi memutar atau menghentikan video.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== " " || event.target.closest("button, input, select, summary")) return;
+    event.preventDefault();
+    if (video.paused) video.play();
+    else video.pause();
+  });
   globalThis.mockPlayer = { show, build, get video() { return video; }, auto: true };
   setInterval(() => {
     if (globalThis.mockPlayer.auto && !video.paused) show(LINES[index++ % LINES.length]);
