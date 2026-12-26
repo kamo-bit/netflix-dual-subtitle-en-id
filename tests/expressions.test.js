@@ -5,7 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const dictionary = require("../dictionary.js");
-const { findExpressions, chipText } = require("../expressions.js");
+const { findExpressions } = require("../expressions.js");
 
 const bases = (text) => findExpressions(text).map((item) => item.base);
 const meaningOf = (text, base) => findExpressions(text).find((item) => item.base === base)?.meaning;
@@ -101,7 +101,7 @@ test("posisi hasil sama dengan potongan teks aslinya", () => {
     ["turn", "off"]
   );
   assert.equal(calmDown.text, "calm down");
-  assert.equal(chipText(turnOff), "turn off = mematikan");
+  assert.equal(turnOff.meaning, "mematikan");
 });
 
 // ---------- Kalimat uji dialog ----------
@@ -153,4 +153,19 @@ test("kamus: setiap aturan menunjuk entri dan arti yang ada", () => {
   for (const [base, rules] of Object.entries(dictionary.CONTEXT)) {
     for (const [meaning] of rules) assert.ok(meanings.get(base).includes(meaning), `${base}: ${meaning}`);
   }
+});
+
+// ---------- Temuan dari Netflix ----------
+
+test("'up to' tidak dianggap 'something is up'", () => {
+  for (const text of ["I know what you are up to.", "I don't know what he's up to.", "See what she was up to."]) {
+    assert.equal(meaningOf(text, bases(text)[0]), "apa yang sedang direncanakan", text);
+  }
+  assert.deepEqual(bases("I know you are up."), []);
+  assert.deepEqual(bases("Something is up."), ["something is up"]);
+});
+
+test("'take in' di akhir anak kalimat arah bukan 'menampung'", () => {
+  assert.deepEqual(bases("When you finally stop fighting\nthe direction life is taking you in…"), []);
+  assert.equal(meaningOf("They took him in.", "take in"), "menampung");
 });

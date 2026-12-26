@@ -136,12 +136,25 @@
     let running = false;
     let waiting = null;
 
+    // Dialog dua orang ("- Hai.\n- Halo.") diterjemahkan satu per satu, supaya
+    // hasilnya tetap satu baris untuk tiap orang.
+    async function translateTurns(text) {
+      const turns = await Promise.all(
+        text.split("\n").map(async (turn) => {
+          const [, dash, sentence] = turn.match(/^([-–]\s*)?(.*)$/);
+          const translation = await translate(sentence);
+          return translation && (dash ? "- " : "") + translation;
+        })
+      );
+      return turns.every(Boolean) ? remember(text, turns.join("\n")) : null;
+    }
+
     async function runQueue() {
       if (running || !waiting) return;
       running = true;
       const { text, resolve } = waiting;
       waiting = null;
-      resolve(await translate(text));
+      resolve(await translateTurns(text));
       running = false;
       runQueue();
     }

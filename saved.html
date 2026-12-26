@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Kata tersimpan</title>
+<link rel="icon" href="icons/48.png">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { max-width: 960px; margin: 0 auto; padding: 32px 24px 96px; font-size: 16px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  h1 { flex: 1; font-size: 26px; line-height: 1.3; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 8px; }
+  .filters input { flex: 1; min-width: 200px; }
+  .filters input, .filters select { min-height: 40px; }
+
+  ul { margin: 0; padding: 0; list-style: none; }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+    gap: 4px 24px;
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  .word { font-size: 18px; font-weight: 700; }
+  .translation { color: #ffe58a; }
+  .side { text-align: right; }
+  .side .muted { display: block; margin-bottom: 6px; white-space: nowrap; }
+  #message { padding: 32px 0; border-top: 1px solid var(--line); color: var(--muted); }
+
+  #undo {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    max-width: calc(100vw - 32px);
+    padding: 10px 12px 10px 16px;
+    border-radius: 6px;
+    background: #f2f2f2;
+    color: #141414;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+  }
+  #undo button { background: #141414; color: #f2f2f2; }
+  #undo :focus-visible { outline-color: #141414; }
+
+  @media (max-width: 640px) {
+    body { padding: 20px 16px 96px; }
+    li { grid-template-columns: minmax(0, 1fr) auto; }
+    .example { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Kata tersimpan <span id="count" class="muted"></span></h1>
+    <button type="button" id="export">Ekspor CSV</button>
+    <button type="button" id="clear" class="danger">Hapus semua</button>
+  </header>
+
+  <div class="filters">
+    <input type="search" id="search" placeholder="Cari kata, arti, atau kalimat" aria-label="Cari kata, arti, atau kalimat" autocomplete="off" spellcheck="false">
+    <select id="order" aria-label="Urutan">
+      <option value="newest">Terbaru dulu</option>
+      <option value="word">Urut A–Z</option>
+    </select>
+  </div>
+
+  <ul id="list"></ul>
+  <p id="message" role="status" hidden></p>
+
+  <div id="undo" role="status" hidden>
+    <span id="undoText"></span>
+    <button type="button" id="undoButton">Urungkan</button>
+  </div>
+
+  <script src="vocabulary.js"></script>
+  <script src="saved.js"></script>
+</body>
+</html>

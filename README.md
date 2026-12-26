@@ -29,24 +29,37 @@ Klik ikon ekstensi di pojok kanan atas Chrome untuk membuka pengaturan:
 
 | Pengaturan | Gunanya |
 |---|---|
-| Mode belajar | Setiap kata bisa diklik. Video berhenti, lalu muncul panel arti dengan tombol **Simpan**. |
+| Mode belajar | Setiap kata bisa diklik. Video berhenti, lalu muncul panel dengan arti yang paling cocok untuk kalimat itu, arti lainnya, dan tombol **Simpan**. |
+| Mode buram | Terjemahan dan arti ungkapan tersamar, supaya kamu membaca bahasa Inggrisnya dulu. Arahkan kursor ke terjemahan, atau tekan tombol **B**, untuk membukanya. Baris berikutnya tersamar lagi. |
 | Petunjuk ungkapan | Menampilkan atau menyembunyikan arti phrasal verb dan idiom. |
 | Letak terjemahan | Di bawah atau di atas subtitle Inggris. |
 | Ukuran huruf | 18 sampai 44 px. Di layar besar, huruf ikut membesar seperti subtitle Netflix. |
 | Terjemahan online cadangan | Memakai MyMemory selama terjemahan di komputer belum siap. |
+| Lihat daftar | Membuka semua kata tersimpan di tab baru. Di sana kamu bisa mencari, mengurutkan, dan menghapus satu per satu. |
 | Ekspor CSV | Mengunduh kata tersimpan sebagai `kata-netflix.csv`, bisa dibuka di Excel. |
+
+Kata yang pernah disimpan diberi tanda saat muncul lagi, juga di film lain: hijau dengan garis titik-titik di mode belajar, dan centang pada petunjuk ungkapan. Klik katanya untuk melihat kalimat tempat kamu dulu menyimpannya.
+
+Di panel arti ada tombol pengeras suara untuk kata dan untuk kalimatnya. Klik pertama membacakan dengan kecepatan biasa, klik kedua lebih pelan.
+
+Ada dialog yang terlewat? Tekan **H** saat menonton. Video berhenti dan 20 baris terakhir muncul bersama terjemahannya. Setiap katanya bisa diklik, juga tanpa mode belajar. Tekan **H** lagi untuk lanjut menonton. Tombol yang sama ada di popup ekstensi.
 
 ## Ke mana teks subtitle dikirim
 
 - Sesudah **Aktifkan terjemahan** berhasil: diterjemahkan di komputermu, tidak dikirim ke mana-mana.
 - Sebelum itu, atau kalau Chrome tidak mendukung: teks subtitle dikirim ke layanan MyMemory. Matikan **Terjemahan online cadangan** kalau tidak mau.
+- Pengucapan memakai suara yang ada di komputermu, jadi teksnya tidak dikirim ke mana-mana.
+- Riwayat dialog hanya diingat selama filmnya terbuka dan tidak disimpan.
 - Email di pengaturan boleh kosong. Kalau diisi, email disimpan di komputer ini dan ikut dikirim ke MyMemory untuk jatah yang lebih besar.
 - Kata tersimpan hanya ada di Chrome kamu, dan ikut terhapus kalau ekstensinya dihapus. Ekspor dulu kalau masih perlu.
 
 ## Batasan
 
 - Terjemahan mesin bisa salah, terutama untuk candaan dan kalimat pendek.
-- Ungkapan dikenali dari kamus berisi 5.526 entri. Yang tidak ada di kamus tidak ditandai, dan yang ditandai kadang keliru.
+- Ungkapan dikenali dari kamus berisi 5.529 entri. Yang tidak ada di kamus tidak ditandai, dan yang ditandai kadang keliru.
+- Arti kata yang diklik diambil dari kamus berisi sekitar 2.000 kata dan dipilih otomatis menurut kalimatnya, jadi kadang meleset. Kata di luar kamus memakai terjemahan mesin.
+- Pengucapan memakai suara komputer, bukan suara aktornya. Kata yang punya dua bunyi, seperti "read", bisa dibacakan dengan bunyi yang lain bila didengar sendirian.
+- Riwayat dialog hanya mencatat subtitle yang sempat tampil sejak film dibuka, dan tidak bisa dipakai untuk melompat ke adegannya.
 - Jatah MyMemory sekitar 5.000 huruf per hari, atau 50.000 dengan email. Satu film bisa menghabiskannya.
 - Subtitle berupa gambar tidak bisa dibaca. Pada subtitle English [CC], keterangan suara seperti "[door opens]" ikut diterjemahkan.
 - Netflix bisa mengubah susunan pemutarnya sewaktu-waktu. Kalau itu terjadi, nama elemen di bagian `SELECTORS` pada `content.js` perlu disesuaikan.
@@ -58,6 +71,7 @@ Klik ikon ekstensi di pojok kanan atas Chrome untuk membuka pengaturan:
 | Tidak ada terjemahan sama sekali | Muat ulang Netflix, pastikan subtitle English aktif, lalu klik ikon ekstensi dan baca statusnya. |
 | Tombol **Aktifkan terjemahan** sudah ditutup | Klik ikon ekstensi, lalu **Tampilkan tombol aktivasi**. |
 | Paket bahasa gagal diunduh | Periksa internet dan sisa ruang penyimpanan. Chrome meminta sekitar 22 GB ruang kosong untuk fitur ini. |
+| "Komputer ini belum punya suara bahasa Inggris" | Di Windows, buka Settings, lalu Time & language, lalu Speech, dan tambahkan suara English (United States). Setelah itu tutup dan buka lagi Chrome. |
 | "Jatah terjemahan online hari ini sudah habis" | Aktifkan terjemahan di komputer, atau tunggu besok. |
 
 ## Mencoba tanpa Netflix

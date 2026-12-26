@@ -236,7 +236,8 @@
       if (word === "someone") return { slot: "person", last };
       if (["someone's", "your", "their"].includes(word)) return { slot: "possessive", last };
       if (word === "yourself") return { slot: "reflexive", last };
-      if (word === "something" && !last) return { slot: "thing", last };
+      // Di awal frasa ("something is up"), "something" memang kata itu sendiri.
+      if (word === "something" && index > 0 && !last) return { slot: "thing", last };
       return { word };
     });
     return {
@@ -662,10 +663,7 @@
       .sort((a, b) => a.start - b.start);
   }
 
-  // Teks untuk petunjuk kecil di bawah terjemahan.
-  const chipText = (expression) => `${expression.base} = ${expression.meaning}`;
-
-  const api = { findExpressions, chipText };
+  const api = { findExpressions, tokenize, baseForms };
   globalThis.NDS_EXPRESSIONS = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

@@ -8,7 +8,7 @@
 
   // ---------- Pengaturan ----------
 
-  const SWITCHES = ["enabled", "studyMode", "showExpressions", "onlineFallback"];
+  const SWITCHES = ["enabled", "studyMode", "blurTranslation", "showExpressions", "onlineFallback"];
 
   function showSettings(settings) {
     for (const id of SWITCHES) $(id).checked = settings[id];
@@ -93,48 +93,29 @@
     $("subtitleStatus").textContent = $("enabled").checked ? describeSubtitle(state) : "Ekstensi sedang dimatikan.";
     $("engineStatus").textContent = state && state.playing ? describeEngine(state) : "";
     $("showActivation").hidden = !(state && state.reading && state.status === "needs-click");
+    $("showHistory").hidden = !(state && state.reading);
   }
 
-  $("showActivation").addEventListener("click", async () => {
-    await askTab({ type: "nds-show-activation" });
-    window.close(); // tombolnya sekarang terlihat di atas video
-  });
+  // Yang diminta muncul di atas video, jadi popup ditutup supaya terlihat.
+  const showOnVideo = (type) => async () => {
+    await askTab({ type });
+    window.close();
+  };
+  $("showActivation").addEventListener("click", showOnVideo("nds-show-activation"));
+  $("showHistory").addEventListener("click", showOnVideo("nds-show-history"));
 
   // ---------- Kata tersimpan ----------
 
   async function showCount() {
     const count = (await vocabulary.load()).length;
     $("savedCount").textContent = count;
-    $("export").disabled = $("clear").disabled = count === 0;
+    $("export").disabled = count === 0;
   }
 
-  $("export").addEventListener("click", async () => {
-    const csv = vocabulary.toCsv(await vocabulary.load());
-    // \ufeff di awal membuat Excel membaca huruf khusus dengan benar.
-    const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "kata-netflix.csv";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
-
-  // Menghapus perlu dua klik supaya tidak terhapus karena salah pencet.
-  let confirmTimer;
-  function resetClear() {
-    clearTimeout(confirmTimer);
-    delete $("clear").dataset.sure;
-    $("clear").textContent = "Hapus semua";
-  }
-  $("clear").addEventListener("click", async () => {
-    if ($("clear").dataset.sure) {
-      resetClear();
-      await vocabulary.clear();
-      return;
-    }
-    $("clear").dataset.sure = "1";
-    $("clear").textContent = `Yakin hapus ${$("savedCount").textContent} kata?`;
-    confirmTimer = setTimeout(resetClear, 4000);
+  $("export").addEventListener("click", vocabulary.download);
+  $("openList").addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("saved.html") });
+    window.close();
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {

@@ -124,3 +124,13 @@ test("jalur utama rusak di tengah film: pindah ke cadangan tanpa berhenti", asyn
   await engine.start();
   assert.equal(await engine.translateLine("Hi"), "online:Hi");
 });
+
+test("dialog dua orang tetap dua baris dan diterjemahkan satu per satu", async () => {
+  const api = fakeApi();
+  const engine = createEngine({ api, askOnline: noOnline });
+  await engine.start();
+  assert.equal(await engine.translateLine("-Need help?\n- No."), "- id:Need help?\n- id:No.");
+  assert.deepEqual(api.calls.translate, ["Need help?", "No."]);
+  assert.equal(await engine.translateLine("-Need help?\n- No."), "- id:Need help?\n- id:No.");
+  assert.equal(api.calls.translate.length, 2);
+});

@@ -3,29 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Subtitle EN–ID</title>
+<link rel="stylesheet" href="ui.css">
 <style>
-  :root {
-    color-scheme: dark;
-    --bg: #141414;
-    --surface: #232323;
-    --line: #3a3a3a;
-    --text: #f2f2f2;
-    --muted: #b3b3b3;
-    --yellow: #ffd23f;
-    --danger: #ff8a80;
-  }
-  * { box-sizing: border-box; }
-  body {
-    width: 360px;
-    margin: 0;
-    padding: 14px 16px;
-    background: var(--bg);
-    color: var(--text);
-    font: 14px/1.4 "Segoe UI", system-ui, sans-serif;
-  }
-  h1 { margin: 0; font-size: 18px; line-height: 1.3; }
-  p { margin: 0; }
-  .muted { display: block; color: var(--muted); font-size: 13px; }
+  html { overflow-x: hidden; } /* bila isinya lebih tinggi dari popup, cukup geser ke bawah */
+  body { width: 360px; padding: 14px 16px; }
+  h1 { font-size: 18px; line-height: 1.3; }
+  .muted { display: block; }
 
   .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
   .group { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
@@ -62,34 +45,10 @@
   input[type="checkbox"]:checked::after { translate: 16px 0; background: #141414; }
   @media (prefers-reduced-motion: reduce) { input[type="checkbox"]::after { transition: none; } }
 
-  select, input[type="email"] {
-    padding: 5px 10px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--surface);
-    color: inherit;
-    font: inherit;
-  }
-  input[type="email"] { width: 100%; margin-top: 4px; }
+  summary { cursor: pointer; }
+  input[type="email"] { width: 100%; margin-top: 6px; }
   input[type="range"] { flex: 1; min-width: 0; margin: 0; accent-color: var(--yellow); }
   output { min-width: 40px; text-align: right; }
-
-  button {
-    min-height: 32px;
-    padding: 5px 12px;
-    border: 0;
-    border-radius: 4px;
-    background: #3a3a3a;
-    color: inherit;
-    font: inherit;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  button:hover { background: #4d4d4d; }
-  button:disabled { background: #2b2b2b; color: #a8a8a8; cursor: default; }
-  button.danger { color: var(--danger); }
-  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -102,6 +61,7 @@
     <p id="subtitleStatus">Memeriksa…</p>
     <p id="engineStatus" class="muted"></p>
     <button type="button" id="showActivation" hidden>Tampilkan tombol aktivasi</button>
+    <button type="button" id="showHistory" title="Buka riwayat dialog, atau tekan H saat menonton" hidden>Riwayat (H)</button>
   </div>
 
   <div class="group">
@@ -110,6 +70,12 @@
         <span class="muted">Klik kata di subtitle untuk melihat artinya.</span>
       </label>
       <input type="checkbox" id="studyMode">
+    </div>
+    <div class="row">
+      <label for="blurTranslation">Mode buram
+        <span class="muted">Terjemahan tersamar. Arahkan kursor atau tekan B untuk melihatnya.</span>
+      </label>
+      <input type="checkbox" id="blurTranslation">
     </div>
     <div class="row">
       <label for="showExpressions">Petunjuk ungkapan
@@ -138,18 +104,18 @@
       </label>
       <input type="checkbox" id="onlineFallback">
     </div>
-    <div id="emailRow">
-      <label for="email">Email untuk jatah lebih besar (boleh kosong)</label>
-      <input type="email" id="email" autocomplete="off" spellcheck="false">
+    <details id="emailRow">
+      <summary>Tambah email untuk jatah lebih besar</summary>
+      <input type="email" id="email" aria-label="Email untuk MyMemory" autocomplete="off" spellcheck="false">
       <p class="muted" id="emailNote">Bila diisi, email ikut dikirim ke MyMemory.</p>
-    </div>
+    </details>
   </div>
 
   <div class="group">
     <div class="row center tight">
       <p><strong id="savedCount">0</strong> kata tersimpan</p>
+      <button type="button" id="openList">Lihat daftar</button>
       <button type="button" id="export">Ekspor CSV</button>
-      <button type="button" id="clear" class="danger">Hapus semua</button>
     </div>
   </div>
 

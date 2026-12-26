@@ -5,6 +5,7 @@
   --nds-scale: 1; /* pembesaran untuk layar besar, diisi oleh content.js */
   --nds-yellow: #ffd23f;
   --nds-blue: #7cc4ff;
+  --nds-green: #8ff0a4;
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -40,6 +41,7 @@
 .nds-english { white-space: pre-line; font-weight: 600; }
 .nds-english:empty, .nds-chips:empty, .nds-notice:empty { display: none; }
 .nds-indonesian {
+  white-space: pre-line;
   min-height: 1.35em;
   color: #ffe58a;
   font-size: calc(var(--nds-size) - 3px);
@@ -74,6 +76,14 @@
 .nds-word.nds-pv { text-decoration-color: var(--nds-yellow); }
 .nds-word.nds-idiom { text-decoration-color: var(--nds-blue); }
 
+/* Pernah disimpan: hijau dengan garis titik-titik, petunjuknya diberi centang. */
+.nds-root .nds-word.nds-saved { color: var(--nds-green); }
+.nds-word.nds-saved:not(.nds-pv, .nds-idiom) {
+  text-decoration: underline dotted 3px var(--nds-green);
+  text-underline-offset: 0.2em;
+}
+.nds-chip.nds-saved::before { content: "✓ "; color: var(--nds-green); }
+
 .nds-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 .nds-root .nds-chip {
   padding: 5px 10px;
@@ -85,6 +95,15 @@
 .nds-root .nds-chip.nds-pv { color: var(--nds-yellow); }
 .nds-root .nds-chip.nds-idiom { color: var(--nds-blue); }
 .nds-root .nds-chip:hover { background: #000; }
+
+/* ---------- Mode buram ---------- */
+
+/* Tersamar sampai kursor diarahkan ke terjemahan atau petunjuk, atau barisnya
+   dibuka dengan tombol. Kursor di atas kata Inggris tidak membuka apa pun. */
+.nds-blur .nds-indonesian { pointer-events: auto; cursor: pointer; }
+.nds-blur:not(.nds-revealed) .nds-box:not(:has(.nds-indonesian:hover, .nds-chip:hover)) .nds-secret {
+  filter: blur(0.35em);
+}
 
 /* ---------- Pesan di atas ---------- */
 
@@ -120,20 +139,18 @@
 }
 .nds-root .nds-button:hover { background: #4d4d4d; }
 .nds-root .nds-button.nds-primary { background: #fff; color: #141414; font-weight: 600; }
-.nds-root .nds-button.nds-primary:hover { background: #dcdcdc; }
+.nds-root .nds-button.nds-primary:not(:disabled):hover { background: #dcdcdc; }
 .nds-root .nds-button:disabled { background: #2b2b2b; color: #a8a8a8; cursor: default; }
 
 /* ---------- Panel kosakata ---------- */
 
-.nds-panel {
+.nds-panel, .nds-history {
   position: absolute;
   top: 50%;
-  right: 4vw;
   translate: 0 -50%;
-  width: min(360px, 86vw / var(--nds-scale));
   max-height: calc(80vh / var(--nds-scale));
   zoom: var(--nds-scale);
-  overflow: auto;
+  color-scheme: dark; /* bilah geser gelap */
   padding: 20px;
   border-radius: 8px;
   background: rgb(20 20 20 / 0.96);
@@ -143,12 +160,57 @@
   overflow-wrap: anywhere;
   pointer-events: auto;
 }
+.nds-panel {
+  right: 4vw;
+  z-index: 1; /* di atas riwayat bila layarnya sempit */
+  width: min(360px, 86vw / var(--nds-scale));
+  overflow: auto;
+}
+.nds-panel-row { display: flex; align-items: flex-start; gap: 12px; }
+.nds-panel-row > :first-child { flex: 1; min-width: 0; }
 .nds-panel-word { font-size: 24px; font-weight: 700; line-height: 1.25; }
 .nds-panel-type { margin-top: 2px; font-size: 14px; }
 .nds-panel-type.nds-pv { color: var(--nds-yellow); }
 .nds-panel-type.nds-idiom { color: var(--nds-blue); }
+.nds-panel-type.nds-plain { color: #b3b3b3; }
 .nds-panel-meaning { margin-top: 8px; font-size: 20px; line-height: 1.35; }
-.nds-panel-sentence { margin-top: 16px; }
+.nds-panel-note + .nds-panel-row { margin-top: 16px; }
 .nds-panel-translation { color: #ffe58a; }
+.nds-panel-saved { margin-top: 12px; color: var(--nds-green); font-size: 14px; }
 .nds-panel-note { margin-top: 8px; color: #b3b3b3; font-size: 14px; }
+.nds-panel-note:empty, .nds-panel-saved:empty { display: none; }
+.nds-root .nds-listen {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: -4px 0; /* tombolnya tidak meregangkan jarak antarbaris */
+  padding: 6px;
+  border-radius: 4px;
+  background: #3a3a3a;
+  font-size: 14px;
+  line-height: 1;
+}
+.nds-listen span:empty { display: none; }
+.nds-root .nds-listen:hover { background: #4d4d4d; }
+.nds-root .nds-listen.nds-speaking { background: #fff; color: #141414; }
 .nds-panel-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+/* ---------- Riwayat dialog ---------- */
+
+.nds-history {
+  top: 52%; /* di antara pesan di atas dan garis waktu Netflix di bawah */
+  left: 4vw;
+  max-height: calc(64vh / var(--nds-scale));
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 86vw / var(--nds-scale));
+}
+.nds-history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.nds-history-title { font-size: 20px; font-weight: 700; }
+.nds-history-list { min-height: 0; padding-right: 8px; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.nds-history-row { padding: 10px 0; border-top: 1px solid #3a3a3a; white-space: pre-line; }
+.nds-history-row:last-child { padding-bottom: 0; }
+.nds-history-sentence { font-weight: 600; }
+.nds-history-translation { color: #ffe58a; }

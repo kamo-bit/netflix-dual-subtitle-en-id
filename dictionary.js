@@ -2287,6 +2287,9 @@
     ["up to something", "idiom", "merencanakan sesuatu diam-diam"],
     ["up to someone", "idiom", "terserah"],
     ["what are you up to", "idiom", "sedang apa; sedang merencanakan apa"],
+    ["what you are up to", "idiom", "apa yang sedang direncanakan; apa yang sedang dilakukan"],
+    ["what he is up to", "idiom", "apa yang sedang direncanakan; apa yang sedang dilakukan"],
+    ["what she is up to", "idiom", "apa yang sedang direncanakan; apa yang sedang dilakukan"],
     ["whatever it takes", "idiom", "apa pun caranya"],
     ["what the hell", "idiom", "apa-apaan; ya sudahlah"],
     ["what's the matter", "idiom", "ada apa"],
@@ -5854,6 +5857,7 @@
   // Penanda pemakaian harfiah: bila salah satu kata ini ada di kalimat,
   // frasa tersebut tidak dianggap ungkapan.
   const LITERAL = {
+    "take in": "direction road path",
     "a piece of cake": "eat ate eating eaten want wants birthday chocolate slice bake baked fork plate dessert hungry another cream wedding fridge kitchen box left",
     "a slap in the face": "gave literally",
     "a walk in the park": "dog dogs sunday took after evening",

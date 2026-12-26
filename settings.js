@@ -5,6 +5,7 @@
     enabled: true, // seluruh ekstensi aktif
     studyMode: false, // kata bisa diklik
     showExpressions: true, // petunjuk phrasal verb dan idiom
+    blurTranslation: false, // terjemahan tersamar sampai dibuka
     position: "below", // "below" atau "above"
     fontSize: 28,
     onlineFallback: true, // pakai MyMemory bila terjemahan di komputer belum siap

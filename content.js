@@ -19,19 +19,29 @@
   const CHECK_EVERY = 1000; // ms, pengaman bila Netflix mengganti pemutarnya
   const MAX_CHIPS = 3;
   const BASE_HEIGHT = 720; // px, di atas tinggi ini huruf ikut membesar
+  const REVEAL_KEY = "b"; // membuka terjemahan di mode buram
+  const HISTORY_KEY = "h"; // membuka dan menutup riwayat dialog
+  const HISTORY_LIMIT = 20; // baris
   const TYPE_NAME = { pv: "phrasal verb", idiom: "idiom" };
 
-  const { findExpressions, chipText } = globalThis.NDS_EXPRESSIONS;
+  const { findExpressions } = globalThis.NDS_EXPRESSIONS;
+  const { findMeaning } = globalThis.NDS_MEANINGS;
+  const vocabulary = globalThis.NDS_VOCABULARY;
+  const speech = globalThis.NDS_SPEECH;
   const html = document.documentElement;
 
   let settings = globalThis.NDS_SETTINGS.clean({});
   let player = null;
-  let line = { display: "", text: "", translation: "", expressions: [] };
-  let sequence = 0; // naik setiap baris baru, supaya hasil yang telat bisa dibuang
+  let line = createLine(""); // baris yang sedang tampil
+  let history = []; // baris yang sudah lewat, yang terbaru di belakang
+  let historyPage = ""; // film yang riwayatnya sedang dicatat
+  let historyPanel = null;
   let lastLineAt = 0;
   let noticeClosed = null; // pesan yang sudah ditutup pengguna
   let panel = null;
   let pausedByUs = false;
+  let revealed = false; // mode buram: baris ini sudah dibuka
+  let saved = new Map(); // kata yang pernah disimpan -> simpanannya
   let engineStarted = false; // mesin baru disiapkan saat pemutar pertama kali terbuka
 
   // ---------- Membuat elemen ----------
@@ -53,7 +63,7 @@
   const root = element("div", "nds-root");
   const box = element("div", "nds-box");
   const english = element("div", "nds-english");
-  const indonesian = element("div", "nds-indonesian");
+  const indonesian = element("div", "nds-indonesian nds-secret");
   const chips = element("div", "nds-chips");
   const notice = element("div", "nds-notice");
   notice.setAttribute("role", "status");
@@ -74,6 +84,28 @@
       event.stopPropagation();
     });
   }
+
+  // ---------- Tombol keyboard dan mode buram ----------
+
+  // Yang disamarkan (kelas nds-secret): terjemahan dan arti di petunjuk.
+  // Kursor di atasnya membuka lewat content.css. Tombol dan klik lewat sini.
+  function reveal(open) {
+    revealed = open;
+    root.classList.toggle("nds-revealed", open);
+  }
+
+  function onKeyDown(event) {
+    if (!root.isConnected || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.target.closest?.("input, textarea, select, [contenteditable]")) return; // sedang mengetik
+    const key = event.key?.toLowerCase();
+    if (key === REVEAL_KEY && settings.blurTranslation && line.display) reveal(!revealed);
+    if (key === HISTORY_KEY && lastLineAt) {
+      if (historyPanel) closeHistory();
+      else openHistory();
+    }
+  }
+
+  indonesian.addEventListener("click", () => reveal(true));
 
   // ---------- Mencari pemutar dan membaca subtitle ----------
 
@@ -124,6 +156,15 @@
 
   // ---------- Mengikuti perubahan ----------
 
+  function createLine(display) {
+    return {
+      display,
+      text: display.replace(/\n/g, " "), // panjangnya sama, jadi posisi kata tetap cocok
+      translation: "",
+      expressions: display ? findExpressions(display) : [],
+    };
+  }
+
   let timer = null;
   function scheduleUpdate() {
     if (timer === null) timer = setTimeout(update, UPDATE_DELAY);
@@ -135,28 +176,33 @@
     const display = readSubtitle();
     if (display === line.display) return layout(); // mungkin kontrol Netflix muncul atau hilang
 
-    sequence++;
-    line = {
-      display,
-      text: display.replace(/\n/g, " "), // panjangnya sama, jadi posisi kata tetap cocok
-      translation: "",
-      expressions: display ? findExpressions(display) : [],
-    };
+    line = createLine(display);
     if (display) lastLineAt = Date.now();
+    reveal(false); // baris baru tersamar lagi
     renderLine();
+    remember(line);
     translateLine();
   }
 
-  async function translateLine() {
-    const mine = sequence;
-    const text = line.text.replace(/[♪♫#*]+/g, " ").replace(/\s+/g, " ").trim();
-    if (!/[a-z]/i.test(text)) return;
+  // Hasil yang telat tetap dicatat di barisnya sendiri, supaya riwayatnya lengkap.
+  async function translateLine(source = line) {
+    // Satu baris untuk tiap pembicara. Potongan baris biasa disambung lagi.
+    const text = source.display
+      .split(/\n(?=[-–])/)
+      .map((turn) => turn.replace(/[♪♫#*]+/g, " ").replace(/\s+/g, " ").trim())
+      .filter((turn) => /[a-z]/i.test(turn))
+      .join("\n");
+    if (!text) return;
     const translation = await engine.translateLine(text);
-    if (mine !== sequence || !translation) return; // barisnya sudah lewat
-    line.translation = translation;
-    showTranslation();
-    if (panel && panel.sequence === mine) panel.showTranslation(translation);
-    layout();
+    if (!translation) return;
+    source.translation = translation;
+    if (source === line) {
+      indonesian.textContent = shownTranslation(line);
+      layout();
+    }
+    if (historyPanel) showInHistory(source);
+    markSaved(); // arti yang dipilih, dan kata dasarnya, bisa berubah
+    if (panel && panel.source === source) panel.showTranslation(translation);
   }
 
   const engine = globalThis.NDS_TRANSLATOR.createEngine({
@@ -170,56 +216,97 @@
   // ---------- Menampilkan baris ----------
 
   // Memecah kalimat menjadi kata yang bisa diklik. Kata milik ungkapan diberi warna.
-  function renderEnglish() {
-    english.replaceChildren();
-    const marks = line.expressions
+  function renderEnglish(container, source) {
+    const marks = source.expressions
       .flatMap((item) => item.ranges.map((range) => ({ ...range, item })))
       .sort((a, b) => a.start - b.start);
     const pieces = /[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g;
 
     const addWords = (from, to) => {
-      const text = line.display.slice(from, to);
+      const text = source.display.slice(from, to);
       let position = 0;
       for (const match of text.matchAll(pieces)) {
-        english.append(text.slice(position, match.index));
-        english.append(button("nds-word", match[0], () => openWord(match[0])));
+        const start = from + match.index;
+        container.append(text.slice(position, match.index));
+        const node = button("nds-word", match[0], () => openWord(match[0], start, source));
+        node.dataset.start = start;
+        container.append(node);
         position = match.index + match[0].length;
       }
-      english.append(text.slice(position));
+      container.append(text.slice(position));
     };
 
     let position = 0;
     for (const { start, end, item } of marks) {
       addWords(position, start);
-      english.append(
-        button(`nds-word nds-${item.type}`, line.display.slice(start, end), () => openExpression(item))
-      );
+      container.append(expressionButton("nds-word", source.display.slice(start, end), item, source));
       position = end;
     }
-    addWords(position, line.display.length);
+    addWords(position, source.display.length);
+  }
+
+  // ---------- Kata yang pernah disimpan ----------
+
+  // word: kata dasar, form: bentuk yang tertulis. Keduanya bisa jadi yang disimpan.
+  function savedBefore(word, form) {
+    const keys = new Set([word.toLowerCase(), form.toLowerCase()]);
+    return [...keys].flatMap((key) => saved.get(key) || []);
+  }
+
+  // Memberi tanda hijau pada kata dan petunjuk yang pernah disimpan.
+  function markSaved() {
+    markWords(box, line);
+    if (historyPanel) historyPanel.rows.forEach((row, source) => markWords(row.node, source));
+  }
+
+  function markWords(container, source) {
+    const mark = (node, isSaved) => {
+      node.classList.toggle("nds-saved", isSaved);
+      node.title = isSaved ? "Pernah kamu simpan" : "";
+    };
+    for (const node of container.querySelectorAll("[data-start]")) {
+      const form = node.textContent;
+      const found = saved.size && findMeaning(source.display, Number(node.dataset.start), form, source.translation);
+      mark(node, savedBefore(found ? found.base : form, form).length > 0);
+    }
+    for (const node of container.querySelectorAll("[data-base]")) mark(node, saved.has(node.dataset.base));
+  }
+
+  async function loadSaved() {
+    saved = vocabulary.groupByWord(await vocabulary.load());
+    markSaved();
+  }
+
+  // Tombol untuk satu ungkapan, baik di kalimat maupun di petunjuk.
+  function expressionButton(kind, text, item, source) {
+    const node = button(`${kind} nds-${item.type}`, text, () => openExpression(item, source));
+    node.dataset.base = item.base.toLowerCase();
+    return node;
+  }
+
+  function chip(item) {
+    const node = expressionButton("nds-chip", `${item.base} = `, item, line);
+    node.append(element("span", "nds-secret", item.meaning));
+    return node;
   }
 
   // "Oke." yang diterjemahkan menjadi "Oke." tidak perlu ditampilkan dua kali.
-  function showTranslation() {
-    const letters = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-    const same = letters(line.translation) === letters(line.text);
-    indonesian.textContent = same ? "" : line.translation;
+  function shownTranslation({ text, translation }) {
+    const letters = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    return letters(translation) === letters(text) ? "" : translation;
   }
 
   function renderLine() {
     box.classList.toggle("nds-empty", !line.display);
-    showTranslation();
+    indonesian.textContent = shownTranslation(line);
     chips.replaceChildren();
     english.replaceChildren();
     if (line.display) {
-      if (settings.studyMode) renderEnglish();
+      if (settings.studyMode) renderEnglish(english, line);
       if (settings.showExpressions) {
-        chips.append(
-          ...line.expressions
-            .slice(0, MAX_CHIPS)
-            .map((item) => button(`nds-chip nds-${item.type}`, chipText(item), () => openExpression(item)))
-        );
+        chips.append(...line.expressions.slice(0, MAX_CHIPS).map(chip));
       }
+      markSaved();
     }
     renderNotice();
     layout();
@@ -391,20 +478,89 @@
     }
   }
 
-  function closePanel() {
-    if (!panel) return;
-    panel.node.remove();
-    panel = null;
-    if (pausedByUs) {
-      pausedByUs = false;
-      const video = findVideo();
-      // Browser boleh menolak memutar ulang; pengguna tinggal menekan play.
-      if (video) Promise.resolve(video.play()).catch(() => {});
-    }
+  function resumeVideo() {
+    if (!pausedByUs || panel || historyPanel) return;
+    pausedByUs = false;
+    const video = findVideo();
+    // Browser boleh menolak memutar ulang; pengguna tinggal menekan play.
+    if (video) Promise.resolve(video.play()).catch(() => {});
   }
 
-  function openPanel({ word, type, meaning, others = [], form }) {
+  function closePanel() {
+    if (!panel) return;
+    speech.stop();
+    panel.node.remove();
+    panel = null;
+    resumeVideo();
+  }
+
+  function speakerIcon() {
+    const make = (tag, attributes) => {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      return node;
+    };
+    const icon = make("svg", { viewBox: "0 0 24 24", width: 20, height: 20, "aria-hidden": "true" });
+    icon.append(
+      make("path", { d: "M3 9v6h4l5 5V4L7 9z", fill: "currentColor" }),
+      make("path", {
+        d: "M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": 2,
+        "stroke-linecap": "round",
+      })
+    );
+    return icon;
+  }
+
+  // Klik pertama membacakan dengan kecepatan biasa, klik berikutnya pelan, dan
+  // seterusnya bergantian. Tulisan "Pelan" muncul saat giliran yang pelan.
+  function listenButton(name, text, showProblem) {
+    let clicks = 0;
+    const label = element("span");
+    const showNext = (slow) => {
+      label.textContent = slow ? "Pelan" : "";
+      node.title = `Dengarkan ${name}${slow ? " lebih pelan" : ""}`;
+      node.setAttribute("aria-label", node.title);
+    };
+    const node = button("nds-listen", "", async () => {
+      const slow = clicks % 2 === 1;
+      const mine = ++clicks;
+      showNext(slow);
+      showProblem("");
+      node.classList.add("nds-speaking");
+      let problem = "";
+      try {
+        await speech.speak(text, { slow });
+      } catch (error) {
+        problem = error.message === "no-voice"
+          ? "Komputer ini belum punya suara bahasa Inggris."
+          : "Suaranya tidak bisa diputar. Coba lagi.";
+      }
+      if (mine !== clicks) return; // sudah diklik lagi
+      node.classList.remove("nds-speaking");
+      if (problem) clicks = 0;
+      showProblem(problem);
+      showNext(!problem && !slow);
+    });
+    node.append(speakerIcon(), label);
+    showNext(false);
+    return node;
+  }
+
+  /**
+   * source  : baris subtitle tempat katanya diklik
+   * word    : kata atau ungkapan yang menjadi judul (bentuk dasar)
+   * form    : bentuk yang tertulis di subtitle
+   * type    : "pv", "idiom", atau kosong untuk kata biasa
+   * meaning : arti yang dipilih, kosong bila masih dicari
+   * others  : arti lain di kamus
+   * note    : catatan tentang seberapa bisa artinya dipercaya
+   */
+  function openPanel({ source, word, form = word, type, meaning, others = [], note }) {
     pauseVideo();
+    speech.stop();
     if (panel) panel.node.remove();
 
     const node = element("section", "nds-panel");
@@ -412,40 +568,60 @@
     const title = element("div", "nds-panel-word", word);
     title.lang = "en";
     const meaningNode = element("div", "nds-panel-meaning", meaning || "Mencari arti…");
-    const sentence = element("div", "nds-panel-sentence", line.text);
+    const sentence = element("div", "nds-panel-sentence", source.text);
     sentence.lang = "en";
-    const translation = element("div", "nds-panel-translation", line.translation);
+    const oneLine = (text) => text.replace(/\n/g, " ");
+    const translation = element("div", "nds-panel-translation", oneLine(source.translation));
+    const othersNode = element("div", "nds-panel-note");
+    const showOthers = (list) => (othersNode.textContent = list.length ? `Arti lain: ${list.join("; ")}` : "");
+    showOthers(others);
+    const soundNote = element("div", "nds-panel-note");
+    soundNote.setAttribute("role", "status");
+    const withSound = (textNode, name, text) => {
+      const row = element("div", "nds-panel-row");
+      row.append(textNode, listenButton(name, text, (problem) => (soundNote.textContent = problem)));
+      return row;
+    };
 
-    node.append(title);
-    if (type) {
-      const label = form && form.toLowerCase() !== word.toLowerCase() ? ` · tertulis "${form}"` : "";
-      node.append(element("div", `nds-panel-type nds-${type}`, TYPE_NAME[type] + label));
+    const label = [TYPE_NAME[type], form.toLowerCase() !== word.toLowerCase() && `tertulis "${form}"`];
+    node.append(withSound(title, "kata", word));
+    if (label.some(Boolean)) {
+      node.append(element("div", `nds-panel-type nds-${type || "plain"}`, label.filter(Boolean).join(" · ")));
     }
-    node.append(meaningNode);
-    if (others.length) node.append(element("div", "nds-panel-note", `Arti lain: ${others.join("; ")}`));
-    node.append(sentence, translation);
+    // Pernah disimpan dari kalimat lain? Tunjukkan yang terakhir sebagai pengingat.
+    const before = savedBefore(word, form);
+    const alreadySaved = before.some((old) => old.word === word && old.sentence === source.text);
+    const last = before.filter((old) => old.sentence !== source.text).pop();
+    const reminder = element("div", "nds-panel-saved", last && `Pernah kamu simpan: ${last.meaning}. "${last.sentence}"`);
+
     node.append(
-      element(
-        "div",
-        "nds-panel-note",
-        type
-          ? "Dikenali otomatis, jadi bisa meleset. Cocokkan dengan kalimatnya."
-          : "Arti kata lepas bisa berbeda dari artinya di kalimat ini."
-      )
+      meaningNode,
+      othersNode,
+      withSound(sentence, "kalimat", source.display),
+      translation,
+      soundNote,
+      reminder,
+      element("div", "nds-panel-note", note)
     );
 
-    const item = { word, meaning: [meaning, ...others].filter(Boolean).join("; "), sentence: line.text, translation: line.translation };
-    const saveButton = button("nds-button nds-primary", "Simpan", async () => {
+    // Ungkapan disimpan dengan semua artinya, kata biasa hanya dengan arti di kalimat ini.
+    const item = {
+      word,
+      meaning: (type ? [meaning, ...others] : [meaning]).filter(Boolean).join("; "),
+      sentence: source.text,
+      translation: oneLine(source.translation),
+    };
+    const saveButton = button("nds-button nds-primary", alreadySaved ? "Sudah tersimpan" : "Simpan", async () => {
       saveButton.disabled = true;
       try {
-        const added = await globalThis.NDS_VOCABULARY.add(item);
+        const added = await vocabulary.add(item);
         saveButton.textContent = added ? "Tersimpan" : "Sudah tersimpan";
       } catch {
         saveButton.disabled = false;
         saveButton.textContent = "Gagal, coba lagi";
       }
     });
-    saveButton.disabled = !meaning;
+    saveButton.disabled = alreadySaved || !meaning;
     const actions = element("div", "nds-panel-actions");
     actions.append(saveButton, button("nds-button", "Tutup", closePanel));
     node.append(actions);
@@ -453,33 +629,129 @@
 
     panel = {
       node,
-      sequence,
+      source,
       showTranslation(text) {
-        item.translation = text;
-        translation.textContent = text;
+        item.translation = oneLine(text);
+        translation.textContent = item.translation;
       },
-      showMeaning(text) {
+      showMeaning(text, otherMeanings = []) {
         meaningNode.textContent = text || "Artinya belum bisa diambil. Aktifkan terjemahan dulu.";
+        showOthers(otherMeanings);
         item.meaning = text || "";
-        saveButton.disabled = !text;
+        saveButton.disabled = alreadySaved || !text;
       },
     };
     return panel;
   }
 
-  const openExpression = (item) =>
+  const openExpression = (item, source) =>
     openPanel({
+      source,
       word: item.base,
       type: item.type,
       meaning: item.meaning,
       others: item.meanings.filter((meaning) => meaning !== item.meaning),
       form: item.text.replace(/\n/g, " "),
+      note: "Dikenali otomatis, jadi bisa meleset. Cocokkan dengan kalimatnya.",
     });
 
-  async function openWord(word) {
-    const mine = openPanel({ word });
+  // Kata di kamus: artinya dipilih menurut kalimat. Kata lain: terjemahan mesin.
+  async function openWord(word, start, source) {
+    const found = findMeaning(source.display, start, word, source.translation);
+    if (found) {
+      const mine = openPanel({
+        source,
+        word: found.base,
+        form: word,
+        meaning: found.meaning,
+        others: found.others,
+        note: "Dipilih otomatis menurut kalimatnya, jadi bisa meleset.",
+      });
+      // Terjemahan kalimatnya belum datang? Pilih ulang begitu ada.
+      if (!source.translation) mine.showTranslation = () => openWord(word, start, source);
+      return;
+    }
+    const mine = openPanel({ source, word, note: "Arti kata lepas bisa berbeda dari artinya di kalimat ini." });
     const meaning = await engine.translate(word);
     if (panel === mine) mine.showMeaning(meaning);
+  }
+
+  // ---------- Riwayat dialog ----------
+
+  // Hanya diingat selama film terbuka, tidak pernah disimpan ke komputer.
+  function remember(source) {
+    if (!/[a-z0-9]/i.test(speech.cleanText(source.display))) return; // musik atau "[door opens]"
+    if (location.pathname !== historyPage) history = [];
+    historyPage = location.pathname;
+    // Setelah film dimundurkan, baris sesudah titik ini akan tampil lagi.
+    const video = findVideo();
+    source.time = video ? video.currentTime : 0;
+    history = history.filter((old) => old.time <= source.time);
+    // Netflix kadang memasang ulang baris yang sama.
+    if (history.length && history.at(-1).display === source.display) history.pop();
+    history = [...history, source].slice(-HISTORY_LIMIT);
+    if (historyPanel) renderHistory();
+  }
+
+  function openHistory() {
+    pauseVideo();
+    const node = element("section", "nds-history");
+    node.setAttribute("aria-label", "Riwayat dialog");
+    const head = element("div", "nds-history-head");
+    head.append(element("div", "nds-history-title", "Riwayat dialog"), button("nds-button", "Tutup", closeHistory));
+    const list = element("div", "nds-history-list");
+    node.append(head, list);
+    root.append(node);
+    historyPanel = { node, list, rows: new Map() };
+    renderHistory();
+    translateHistory();
+  }
+
+  function renderHistory() {
+    const { list, rows } = historyPanel;
+    rows.clear();
+    for (const source of history) {
+      const row = { node: element("div", "nds-history-row"), translation: element("div", "nds-history-translation") };
+      const sentence = element("div", "nds-history-sentence");
+      sentence.lang = "en";
+      renderEnglish(sentence, source);
+      row.translation.lang = "id";
+      row.translation.textContent = shownTranslation(source);
+      row.node.append(sentence, row.translation);
+      rows.set(source, row);
+    }
+    list.replaceChildren(...Array.from(rows.values(), (row) => row.node));
+    if (!history.length) list.append(element("div", "nds-panel-note", "Belum ada dialog di film ini."));
+    markSaved();
+    list.scrollTop = list.scrollHeight; // yang terbaru di bawah
+  }
+
+  // Terjemahan yang menyusul menambah tinggi daftar. Tetap di baris terbaru,
+  // kecuali pengguna sedang menggulir ke atas.
+  function showInHistory(source) {
+    const { list, rows } = historyPanel;
+    const row = rows.get(source);
+    if (!row) return;
+    const atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 2;
+    row.translation.textContent = shownTranslation(source);
+    if (atEnd) list.scrollTop = list.scrollHeight;
+  }
+
+  // Dialog yang cepat bisa lewat sebelum sempat diterjemahkan. Lengkapi sekarang.
+  async function translateHistory() {
+    const mine = historyPanel;
+    for (const source of history.filter((old) => !old.translation).reverse()) {
+      if (historyPanel !== mine) return;
+      await translateLine(source);
+    }
+  }
+
+  function closeHistory() {
+    if (!historyPanel) return;
+    historyPanel.node.remove();
+    historyPanel = null;
+    closePanel(); // panel kata yang dibuka dari riwayat ikut ditutup
+    resumeVideo();
   }
 
   // ---------- Memasang dan melepas overlay ----------
@@ -516,11 +788,12 @@
   function unmount() {
     observer.disconnect();
     player = null;
+    closeHistory();
     closePanel();
+    history = [];
     if (!root.isConnected && !line.display) return;
     root.remove();
-    sequence++;
-    line = { display: "", text: "", translation: "", expressions: [] };
+    line = createLine("");
     lift = 0;
     html.classList.remove("nds-on", "nds-study");
     html.style.removeProperty("--nds-lift");
@@ -530,6 +803,7 @@
     html.classList.add("nds-on");
     html.classList.toggle("nds-study", settings.studyMode);
     root.classList.toggle("nds-above", settings.position === "above");
+    root.classList.toggle("nds-blur", settings.blurTranslation);
   }
 
   function check() {
@@ -564,6 +838,9 @@
       noticeClosed = null;
       renderNotice();
       sendResponse({ shown: Boolean(shownNotice) });
+    } else if (message.type === "nds-show-history") {
+      if (player && !historyPanel) openHistory();
+      sendResponse({ shown: Boolean(historyPanel) });
     }
   }
 
@@ -571,6 +848,7 @@
     if (area === "sync" || (area === "local" && globalThis.NDS_SETTINGS.EMAIL_KEY in changes)) {
       applySettings().catch(() => {});
     }
+    if (area === "local" && vocabulary.KEY in changes) loadSaved().catch(() => {});
   }
 
   // ---------- Mulai ----------
@@ -579,6 +857,7 @@
   document.addEventListener("fullscreenchange", check);
   window.addEventListener("resize", scheduleLayout);
   document.addEventListener("mousemove", scheduleLayout, { passive: true });
+  document.addEventListener("keydown", onKeyDown, true);
   chrome.runtime.onMessage.addListener(onMessage);
   chrome.storage.onChanged.addListener(onStorageChanged);
 
@@ -587,8 +866,10 @@
     document.removeEventListener("fullscreenchange", check);
     window.removeEventListener("resize", scheduleLayout);
     document.removeEventListener("mousemove", scheduleLayout);
+    document.removeEventListener("keydown", onKeyDown, true);
     unmount();
   }
 
   applySettings().catch(() => {});
+  loadSaved().catch(() => {});
 })();
