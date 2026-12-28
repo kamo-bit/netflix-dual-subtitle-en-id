@@ -30,8 +30,10 @@
 
     for (const id of SWITCHES) {
       $(id).addEventListener("change", (event) => {
-        save({ [id]: event.target.checked });
-        if (id === "onlineFallback") showOnline(event.target.checked);
+        const on = event.target.checked;
+        if (id !== "onlineFallback") return save({ [id]: on });
+        save({ onlineFallback: on, onlineAsked: true });
+        showOnline(on);
       });
     }
     $("position").addEventListener("change", (event) => save({ position: event.target.value }));
@@ -81,7 +83,7 @@
     if (status === "checking") return "Terjemahan: sedang diperiksa.";
     if (status === "downloading") return `Terjemahan: mengunduh paket bahasa, ${Math.floor(progress * 100)}%.`;
     const online = !onlineAllowed
-      ? "Terjemahan online juga dimatikan."
+      ? "Terjemahan online mati."
       : onlineProblem === "quota"
         ? "Jatah terjemahan online hari ini habis."
         : onlineProblem === "network"

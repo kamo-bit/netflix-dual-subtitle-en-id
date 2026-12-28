@@ -1,4 +1,4 @@
-# Netflix Dual Subtitle EN–ID
+# Subtitle Ganda EN–ID untuk Netflix
 
 Ekstensi Chrome yang menampilkan terjemahan Indonesia di bawah subtitle Inggris Netflix, lengkap dengan arti phrasal verb dan idiom. Tidak perlu akun tambahan, API key, atau server.
 
@@ -36,7 +36,7 @@ Klik ikon ekstensi di pojok kanan atas Chrome untuk membuka pengaturan:
 | Pembaca adegan | Menebak arti kata dari adegannya dengan Gemini Nano, model bahasa di dalam Chrome. Awalnya mati. Lihat [Pembaca adegan](#pembaca-adegan). |
 | Letak terjemahan | Di bawah atau di atas subtitle Inggris. |
 | Ukuran huruf | 18 sampai 44 px. Di layar besar, huruf ikut membesar seperti subtitle Netflix. |
-| Terjemahan online cadangan | Memakai MyMemory selama terjemahan di komputer belum siap. Klik tulisannya untuk mematikannya atau mengisi email. |
+| Terjemahan online cadangan | Memakai MyMemory bila terjemahan di komputer belum siap. Awalnya mati. Klik tulisannya untuk menyalakannya atau mengisi email. |
 | Latihan | Melatih kata yang sudah kamu simpan. Angkanya menunjukkan berapa kata yang siap dilatih hari ini. |
 | Lihat daftar | Membuka semua kata tersimpan di tab baru. Di sana kamu bisa mencari, mengurutkan, dan menghapus satu per satu, serta mengekspor dan mengimpor CSV. |
 
@@ -125,12 +125,14 @@ Kata yang sudah ada di daftar tidak menjadi ganda. File yang pernah disimpan ula
 ## Ke mana teks subtitle dikirim
 
 - Sesudah **Aktifkan terjemahan** berhasil: diterjemahkan di komputermu, tidak dikirim ke mana-mana.
-- Sebelum itu, atau kalau Chrome tidak mendukung: teks subtitle dikirim ke layanan MyMemory. Matikan **Terjemahan online cadangan** kalau tidak mau.
+- Sebelum itu, atau kalau Chrome tidak mendukung: tidak dikirim ke mana-mana, kecuali kamu menekan **Setuju** atau menyalakan **Terjemahan online cadangan**. Kalau setuju, teks subtitle dan kata yang kamu klik dikirim ke layanan MyMemory, yang dapat menyimpannya.
 - Pembaca adegan juga bekerja di komputermu. Hasilnya tidak pernah dikirim ke layanan online.
 - Pengucapan memakai suara yang ada di komputermu, jadi teksnya tidak dikirim ke mana-mana.
 - Riwayat dialog hanya diingat selama filmnya terbuka dan tidak disimpan.
 - Email di pengaturan boleh kosong. Kalau diisi, email disimpan di komputer ini dan ikut dikirim ke MyMemory untuk jatah yang lebih besar.
 - Kata tersimpan dan hasil latihan hanya ada di Chrome kamu, tidak dikirim ke mana-mana.
+
+Penjelasan lengkapnya ada di [kebijakan privasi](PRIVACY.md).
 
 ## Batasan
 
@@ -169,6 +171,16 @@ Menjalankan tes (perlu Node.js):
 ```powershell
 node --test
 ```
+
+## Membuat ZIP untuk Chrome Web Store
+
+Naikkan `version` di `manifest.json`, lalu jalankan dari folder ini di PowerShell (ganti nomor versinya):
+
+```powershell
+tar -a -c -f ..\subtitle-ganda-0.16.0.zip *.js *.html *.css manifest.json icons LICENSE
+```
+
+Jangan memakai `Compress-Archive`. Di Windows PowerShell, perintah itu menulis alamat ikon dengan garis miring terbalik, sehingga ikonnya bisa tidak ditemukan.
 
 ## Lisensi
 

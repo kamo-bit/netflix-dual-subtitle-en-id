@@ -583,6 +583,18 @@
         ],
       };
     }
+    if (status === "unavailable" && !onlineAllowed && !settings.onlineAsked) {
+      return {
+        key: "online-consent",
+        text:
+          "Chrome ini belum bisa menerjemahkan sendiri. Pakai layanan online MyMemory? " +
+          "Teks subtitle dan kata yang kamu klik akan dikirim ke sana untuk diterjemahkan, dan bisa disimpan oleh MyMemory.",
+        actions: [
+          { text: "Setuju", primary: true, run: () => answerOnline(true) },
+          { text: "Jangan kirim", run: () => answerOnline(false) },
+        ],
+      };
+    }
     if (status === "unavailable" && !onlineAllowed) {
       return {
         key: "unavailable",
@@ -605,6 +617,15 @@
       };
     }
     return modelNotice(close);
+  }
+
+  // Tidak ada teks yang dikirim ke MyMemory sebelum pengguna menekan "Setuju".
+  // Sesudah menolak, pengguna tidak ditanya lagi; pilihannya tetap ada di popup.
+  function answerOnline(agreed) {
+    if (!agreed) noticeClosed = "unavailable";
+    globalThis.NDS_SETTINGS.save({ onlineFallback: agreed, onlineAsked: true }).catch(() => {
+      showToast("Pengaturannya gagal disimpan. Coba lagi.");
+    });
   }
 
   function modelNotice(close) {

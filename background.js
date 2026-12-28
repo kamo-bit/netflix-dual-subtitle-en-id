@@ -66,4 +66,4 @@ if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
   });
 }
 
-if (typeof module !== "undefined") module.exports = { limitBytes, readAnswer, buildUrl };
+if (typeof module !== "undefined") module.exports = { limitBytes, readAnswer, buildUrl, translateOnline };

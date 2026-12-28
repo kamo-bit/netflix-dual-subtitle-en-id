@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const settings = require("../settings.js");
 const vocabulary = require("../vocabulary.js");
-const { limitBytes, readAnswer, buildUrl } = require("../background.js");
+const { limitBytes, readAnswer, buildUrl, translateOnline } = require("../background.js");
 
 test("pengaturan rusak diganti nilai bawaan", () => {
   assert.deepEqual(settings.clean({}), settings.DEFAULTS);
@@ -12,6 +12,27 @@ test("pengaturan rusak diganti nilai bawaan", () => {
   assert.equal(settings.clean({ fontSize: 99 }).fontSize, 44);
   assert.equal(settings.clean({ fontSize: 1 }).fontSize, 18);
   assert.equal(settings.clean({ enabled: false }).enabled, false);
+});
+
+test("tidak ada teks yang dikirim ke MyMemory sebelum pengguna setuju", async (t) => {
+  let stored = {};
+  const sent = [];
+  globalThis.chrome = {
+    storage: { sync: { get: async (defaults) => ({ ...defaults, ...stored }) }, local: { get: async () => ({}) } },
+  };
+  t.mock.method(globalThis, "fetch", async (url) => {
+    sent.push(url);
+    return { status: 200, json: async () => ({ responseData: { translatedText: "Hai" }, responseStatus: 200 }) };
+  });
+  t.after(() => delete globalThis.chrome);
+
+  assert.equal((await translateOnline("Hi")).ok, false); // baru dipasang
+  stored = { onlineFallback: false, onlineAsked: true };
+  assert.equal((await translateOnline("Hi")).ok, false); // menolak
+  assert.equal(sent.length, 0);
+  stored = { onlineFallback: true, onlineAsked: true };
+  assert.deepEqual(await translateOnline("Hi"), { ok: true, text: "Hai" });
+  assert.equal(sent.length, 1);
 });
 
 test("CSV aman untuk koma, tanda kutip, baris baru, dan rumus Excel", () => {

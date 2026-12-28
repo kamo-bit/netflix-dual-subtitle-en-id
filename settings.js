@@ -10,7 +10,10 @@
     position: "below", // "below" atau "above"
     fontSize: 28,
     sceneModel: false, // Gemini Nano memperjelas kalimat menurut adegannya
-    onlineFallback: true, // pakai MyMemory bila terjemahan di komputer belum siap
+    // Mengirim teks ke MyMemory bila terjemahan di komputer belum siap. Harus mati
+    // sampai pengguna menyetujuinya sendiri: aturan Chrome Web Store, lihat PRIVACY.md.
+    onlineFallback: false,
+    onlineAsked: false, // pengguna sudah menjawab setuju atau tidak
   };
   const FONT_SIZE = { min: 18, max: 44 };
 
