@@ -145,3 +145,49 @@ test("polish merapikan baris subtitle, tetapi tidak menyentuh arti kata lepas", 
   assert.equal(await engine.translate("Hi"), "id:Hi");
   assert.deepEqual(api.calls.translate, ["Hi"]);
 });
+
+test("baris sebelumnya ikut dikirim, dan baris yang sama dinilai lagi bila konteksnya berbeda", async () => {
+  const seen = [];
+  const polish = async (sentence, ask, recent) => {
+    seen.push([sentence, recent]);
+    return ask(sentence);
+  };
+  const engine = createEngine({ api: fakeApi(), askOnline: noOnline, polish });
+  await engine.start();
+  await engine.translateLine("No plates.", ["Is that the car?"]);
+  await engine.translateLine("No plates.", ["Is that the car?"]); // sudah tersimpan
+  await engine.translateLine("No plates.", ["Set the table."]);
+  await engine.translateLine("- Who did it?\n- I did.", ["Hello."]);
+  assert.deepEqual(seen, [
+    ["No plates.", ["Is that the car?"]],
+    ["No plates.", ["Set the table."]],
+    ["Who did it?", ["Hello."]],
+    ["I did.", ["Hello.", "- Who did it?"]],
+  ]);
+});
+
+test("mesin untuk membaca kalimat sebelumnya tidak pernah online", async () => {
+  const given = [];
+  const polish = async (sentence, ask, recent, local) => {
+    given.push(local && (await local("Before - " + sentence)));
+    return ask(sentence);
+  };
+  const online = [];
+  const askOnline = async (text) => {
+    online.push(text);
+    return { ok: true, text: `online:${text}` };
+  };
+  const engine = createEngine({ api: fakeApi({ availability: "downloadable" }), askOnline, polish });
+  engine.allowOnline(true);
+  await engine.start();
+  assert.equal(await engine.translateLine("Hi", ["Before"]), "online:Hi");
+  assert.deepEqual([given, online], [[null], ["Hi"]]);
+  await engine.activate();
+  assert.equal(await engine.translateLine("Yes", ["Before"]), "id:Yes");
+  assert.deepEqual([given, online], [[null, "id:Before - Yes"], ["Hi"]]);
+
+  // Mesin lokal yang gagal di tengah jalan tidak menggagalkan barisnya.
+  const broken = createEngine({ api: fakeApi({ translate: async (text) => { if (text.includes(" - ")) throw new Error("rusak"); return `id:${text}`; } }), askOnline: noOnline, polish });
+  await broken.start();
+  assert.equal(await broken.translateLine("No"), "id:No");
+});

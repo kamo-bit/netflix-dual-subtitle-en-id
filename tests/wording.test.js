@@ -130,3 +130,49 @@ test("satu baris: bagian yang dikenal tidak dikirim ke mesin", async () => {
   assert.deepEqual(asked, Object.keys(answers));
   assert.equal(await translate("Nothing works here.", ask), null); // mesin belum siap
 });
+
+test("kepemilikan, perintah, ejaan, dan sambungan baris dirapikan", async () => {
+  const run = (source, answer) => translate(source, async () => answer);
+  assert.equal(await run("My partner likes tea.", "Pasangan saya suka teh."), "Pasanganku suka teh.");
+  assert.equal(await run("Change the course.", "Mengubah arah."), "Ubah arah.");
+  assert.equal(await run("Follow him slowly.", "Mengikutinya perlahan."), "Ikuti dia perlahan.");
+  assert.equal(await run("Changing the course.", "Mengubah arah."), "Mengubah arah.");
+  assert.equal(await run("Then keep the box.", "Kemudian simpan kotaknya."), "Kalau begitu, simpan kotaknya.");
+  assert.equal(await run("Then he kept the box.", "Kemudian dia menyimpan kotak itu."), "Kemudian dia menyimpan kotak itu.");
+  assert.equal(await run("Where is the box, Mrs. Novak?", "Dimana kotaknya, Ny. Novak?"), "Di mana kotaknya, Bu Novak?");
+  assert.equal(await run("because I was afraid of it.", "Karena saya takut itu."), "karena aku takut itu.");
+  assert.equal(await run("Are you hungry now?", "Apakah Anda Lapar sekarang?"), "Apakah kamu lapar sekarang?");
+  assert.equal(await run("He said I shouldn't tell anyone.", "Dia bilang saya tidak harus memberi tahu siapa pun."), "Dia bilang aku sebaiknya tidak memberi tahu siapa pun.");
+});
+
+test("gelar yang disingkat tidak memecah kalimat", async () => {
+  const asked = [];
+  await translate("Please ask Mrs. Novak about it.", async (text) => (asked.push(text), "Tolong tanya Bu Novak."));
+  assert.deepEqual(asked, ["Please ask Mrs. Novak about it."]);
+});
+
+test("percaya memakai pada", () => {
+  assert.equal(casual("Saya percaya Anda.", "I believe you."), "Aku percaya padamu.");
+});
+
+test("tolong tidak ditulis dua kali, dan pindah ke depan", async () => {
+  const run = (source, answer) => translate(source, async () => answer);
+  assert.equal(await run("Step up to the counter, please.", "Naik ke konter, tolong."), "Tolong naik ke konter.");
+  assert.equal(await run("Give me the green box, please.", "Tolong beri saya kotak hijau, tolong."), "Tolong beri aku kotak hijau.");
+  assert.equal(await run("Can you open the box, please?", "Bisakah Anda membuka kotaknya, tolong?"), "Bisakah kamu membuka kotaknya, tolong?");
+});
+
+test("setiap kalimat perintah diperiksa, bukan hanya yang pertama", async () => {
+  const run = (source, answer) => translate(source, async () => answer);
+  assert.equal(await run("Wants the box.", "Mengambil kotaknya."), "Mengambil kotaknya."); // bukan perintah
+  assert.equal(await run("Pass the box.", "Mengambil kotaknya."), "Ambil kotaknya.");
+  assert.equal(await run("Open the box. Close the window.", "Membuka kotak. Menutup jendela."), "Buka kotak. Tutup jendela.");
+  assert.equal(await run("Open the box. She closed the window.", "Membuka kotak. Dia menutup jendela."), "Buka kotak. Dia menutup jendela.");
+});
+
+test("panggilan dikenali, kata biasa di awal kalimat tidak dianggap nama", () => {
+  assert.equal(known("Computer, turn that off."), "Komputer, matikan itu.");
+  assert.equal(known("Grandma, let me help you."), "Nek, biar kubantu.");
+  assert.equal(known("Yeah, Pike, go ahead."), "Ya, Pike, silakan.");
+  assert.equal(known("Tonight, go ahead."), null);
+});

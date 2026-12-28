@@ -3,7 +3,8 @@
 (function () {
   const engine = new URLSearchParams(location.search).get("engine") || "ready";
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const pretend = (text) => `[terjemahan tiruan] ${text}`;
+  // Kalimat yang disambung (lihat nearby.js) masing-masing diberi tanda.
+  const pretend = (text) => text.split(/( - | \/ )/).map((part, index) => (index % 2 ? part : `[terjemahan tiruan] ${part}`)).join("");
 
   // ---------- chrome.storage, disimpan di localStorage ----------
 
@@ -60,6 +61,34 @@
             return pretend(text);
           },
         };
+      },
+    };
+  }
+
+  // ---------- Gemini Nano ----------
+
+  // Mengunduh sesudah diklik, lalu mengganti "gave up" supaya terlihat bekerja.
+  if (engine === "ready" || engine === "click") {
+    let downloaded = false;
+    globalThis.LanguageModel = {
+      availability: async () => (downloaded ? "available" : "downloadable"),
+      async create({ monitor }) {
+        const target = new EventTarget();
+        monitor(target);
+        for (let step = 1; !downloaded && step <= 10; step++) {
+          await wait(300);
+          target.dispatchEvent(Object.assign(new Event("downloadprogress"), { loaded: step / 10 }));
+        }
+        downloaded = true;
+        const session = {
+          clone: async () => session,
+          destroy() {},
+          async prompt(text) {
+            await wait(300);
+            return text.split("LINE: ").at(-1).replace("gave up", "stopped");
+          },
+        };
+        return session;
       },
     };
   }

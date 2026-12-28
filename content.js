@@ -28,6 +28,9 @@
   const TOAST_TIME = 3000; // ms
   const JUMP_TIME = 1000; // ms, baris yang berganti sesudah film digeser bukan baris yang selesai
   const HISTORY_LIMIT = 20; // baris
+  const CONTEXT_LINES = 20; // baris sebelumnya yang dibaca untuk menebak adegan
+  const CONTEXT_SPAN = 180; // detik
+  const REPLY_SPAN = 12; // detik
   const TOGGLE_TEXT = {
     enabled: { on: "Ekstensi menyala.", off: "Ekstensi dimatikan. Tekan T untuk menyalakannya lagi." },
     studyMode: { on: "Mode belajar menyala. Klik kata di subtitle untuk melihat artinya.", off: "Mode belajar dimatikan." },
@@ -239,16 +242,31 @@
     translateLine();
   }
 
-  // Hasil yang telat tetap dicatat di barisnya sendiri, supaya riwayatnya lengkap.
-  async function translateLine(source = line) {
-    // Satu baris untuk tiap pembicara. Potongan baris biasa disambung lagi.
-    const text = source.display
+  // Satu baris untuk tiap pembicara. Potongan baris biasa disambung lagi.
+  const spokenText = (display) =>
+    display
       .split(/\n(?=[-–])/)
       .map((turn) => turn.replace(/[♪♫#*]+/g, " ").replace(/\s+/g, " ").trim())
       .filter((turn) => /[a-z]/i.test(turn))
       .join("\n");
+
+  // Baris-baris sebelum baris ini di film yang sama, supaya terjemahannya sesuai adegan.
+  function linesBefore(source) {
+    const index = history.indexOf(source);
+    const earlier = index < 0 ? history : history.slice(0, index);
+    const time = index < 0 ? Infinity : source.time;
+    const recent = earlier.slice(-CONTEXT_LINES).filter((old) => index < 0 || time - old.time <= CONTEXT_SPAN);
+    const texts = recent.map((old) => spokenText(old.display));
+    // Sesudah hening lama, baris ini bukan lagi jawaban untuk baris sebelumnya.
+    if (recent.length && time !== Infinity && time - recent.at(-1).time > REPLY_SPAN) texts.push("");
+    return texts;
+  }
+
+  // Hasil yang telat tetap dicatat di barisnya sendiri, supaya riwayatnya lengkap.
+  async function translateLine(source = line) {
+    const text = spokenText(source.display);
     if (!text) return;
-    const translation = await engine.translateLine(text);
+    const translation = await engine.translateLine(text, linesBefore(source));
     if (!translation) return;
     source.translation = translation;
     if (source === line) {
@@ -260,9 +278,12 @@
     if (panel && panel.source === source) panel.showTranslation(translation);
   }
 
+  const rewriter = globalThis.NDS_REWRITER.createRewriter({ onChange: () => renderNotice() });
+
   const engine = globalThis.NDS_TRANSLATOR.createEngine({
     askOnline: (text) => chrome.runtime.sendMessage({ type: "nds-translate-online", text }),
     polish: globalThis.NDS_WORDING.translate,
+    clarify: rewriter.rewrite,
     onChange() {
       renderNotice();
       if (engine.getState().status === "ready" && line.text && !line.translation) translateLine();
@@ -581,6 +602,31 @@
         key: "network",
         text: "Layanan terjemahan online tidak bisa dihubungi. Periksa internet kamu.",
         actions: [close("network")],
+      };
+    }
+    return modelNotice(close);
+  }
+
+  function modelNotice(close) {
+    const { model, modelProgress, modelFailed } = rewriter.getState();
+    if (model === "downloading") {
+      const percent = Math.floor(modelProgress * 100);
+      return {
+        key: "model-downloading",
+        text: percent >= 100 ? "Menyiapkan pembaca adegan…" : `Mengunduh pembaca adegan… ${percent}%. Kamu bisa sambil menonton.`,
+        actions: [close("model-downloading")],
+      };
+    }
+    if (model === "needs-click") {
+      return {
+        key: "model-needs-click",
+        text: modelFailed
+          ? "Pembaca adegan gagal diunduh. Periksa internet dan sisa ruang penyimpanan, lalu coba lagi."
+          : "Pembaca adegan memerlukan Gemini Nano. Chrome mengunduhnya satu kali saja, sekitar 4 GB.",
+        actions: [
+          { text: modelFailed ? "Coba lagi" : "Unduh", primary: true, run: () => rewriter.activate() },
+          close("model-needs-click", "Nanti"),
+        ],
       };
     }
     return null;
@@ -906,7 +952,10 @@
 
   function mount() {
     const found = settings.enabled ? findPlayer() : null;
-    if (!found) return unmount();
+    if (!found) {
+      unmount();
+      return runRewriter();
+    }
 
     if (!engineStarted) {
       engineStarted = true;
@@ -925,6 +974,7 @@
       else parent.append(root);
     }
     applyLook();
+    runRewriter();
   }
 
   function unmount() {
@@ -955,6 +1005,12 @@
     update();
   }
 
+  // Modelnya besar, jadi hanya dimuat selama pemutar terbuka.
+  function runRewriter() {
+    if (settings.enabled && settings.sceneModel) rewriter.use(Boolean(player));
+    else rewriter.stop();
+  }
+
   async function applySettings() {
     settings = await globalThis.NDS_SETTINGS.load();
     engine.allowOnline(settings.onlineFallback);
@@ -977,6 +1033,7 @@
         playing: Boolean(player),
         reading: Boolean(player) && lastLineAt > 0,
         ...engine.getState(),
+        ...rewriter.getState(),
       });
     } else if (message.type === "nds-show-activation") {
       noticeClosed = null;
@@ -1021,6 +1078,7 @@
     document.removeEventListener("seeked", onJump, true);
     toast.remove();
     unmount();
+    rewriter.stop();
   }
 
   applySettings().catch(() => {});

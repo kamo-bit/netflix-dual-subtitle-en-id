@@ -7,12 +7,16 @@
 //   casual(hasil)    sapaan disamakan menjadi aku/kamu
 //                    "Saya melihat Anda." -> "Aku melihatmu."
 //
+// Bagian yang bergantung pada baris sebelumnya ada di context.js dan nearby.js.
 // Datanya ada di phrasebook.js. Berkas ini tidak menyentuh halaman.
 
 (function () {
   const inNode = typeof module !== "undefined";
   const phrasebook = inNode ? require("./phrasebook.js") : globalThis.NDS_PHRASEBOOK;
   const expressions = inNode ? require("./expressions.js") : globalThis.NDS_EXPRESSIONS;
+  const context = inNode ? require("./context.js") : globalThis.NDS_CONTEXT;
+  const captions = inNode ? require("./captions.js") : globalThis.NDS_CAPTIONS;
+  const nearby = inNode ? require("./nearby.js") : globalThis.NDS_NEARBY;
 
   const words = (text) => new Set(text.split(/\s+/).filter(Boolean));
   const capitalize = (text) => text.replace(/\p{L}/u, (letter) => letter.toUpperCase());
@@ -34,44 +38,60 @@
     return translated ? `${translated} ${name}` : null;
   }
 
+  // Di awal kalimat semua kata berhuruf besar, jadi "Tonight, ..." belum tentu nama.
+  const calledFirst = (text) => (own(phrasebook.VOCATIVES, text.toLowerCase()) || /\s/.test(text) || context.knowsName(text) ? vocative(text) : null);
+
   // "Did he?", "It is?": bertanya balik, bukan pertanyaan sungguhan.
   const ECHO = /^(?:(?:is|was|are|were|do|does|did|have|has) (?:he|she|it|they|you|we|i|that)|(?:he|she|it|they|you|we|that) (?:is|was|are|were|do|does|did|have|has))$/;
 
-  function knownPhrase(text, isQuestion) {
+  // lists: daftar ucapan, yang paling cocok dengan adegannya di depan.
+  // inside: bukan awal kalimat, jadi huruf besarnya memang menandakan nama.
+  function knownPhrase(text, isQuestion, lists, previous, inside = false) {
     const key = text.toLowerCase();
     if (isQuestion && ECHO.test(key)) return "benarkah";
-    const found = (isQuestion && own(phrasebook.LINES, key + "?")) || own(phrasebook.LINES, key);
-    if (found) return found;
+    const replied = (!isQuestion || /^what (?:about |is it$)/.test(key)) && context.answer(text, previous);
+    if (replied) return replied;
+    for (const list of lists) {
+      const found = (isQuestion && own(list, key + "?")) || own(list, key);
+      if (found) return found;
+    }
 
     const opener = text.match(/^(.+?),\s+(.+)$/) || text.match(/^(oh|hey|well|okay|ok|yeah)\s+(.+)$/i);
     if (opener) {
       // "Saturday, was it?" bukan memanggil orang bernama Saturday.
       const isEcho = ECHO.test(opener[2].toLowerCase());
-      const first = own(phrasebook.OPENERS, opener[1].toLowerCase()) || (!isEcho && vocative(opener[1]));
-      const rest = first && knownPhrase(opener[2], isQuestion);
+      const first = own(phrasebook.OPENERS, opener[1].toLowerCase()) || (!isEcho && (inside ? vocative(opener[1]) : calledFirst(opener[1])));
+      const rest = first && knownPhrase(opener[2], isQuestion, lists, previous, true);
+      // "Yes, I did." cukup "Ya.", tetapi "No, no." tetap "Tidak, tidak."
+      if (rest && rest === first && opener[1].toLowerCase() !== opener[2].toLowerCase()) return rest;
       if (rest) return `${first}, ${rest}`;
     }
     const called = text.match(/^(.+),\s+([^,]+)$/);
     if (called) {
       const name = vocative(called[2]);
-      const rest = name && knownPhrase(called[1], isQuestion);
+      const rest = name && knownPhrase(called[1], isQuestion, lists, previous);
       if (rest) return `${rest}, ${name}`;
     }
     return null;
   }
 
+  // Hanya bila berdiri sendiri: "Now!" tetapi bukan "Six, now."
+  const ALONE = { now: "sekarang", yet: "belum" };
+
   // Terjemahan satu kalimat utuh, atau null bila tidak dikenal.
-  function known(sentence) {
+  // scene: ucapan khusus adegan ini. previous: kalimat sebelum ini.
+  function known(sentence, { scene = [], previous = "" } = {}) {
     const [, before, body, after] = sentence.replace(/[’‘]/g, "'").match(/^(["“\s]*)(.*?)([\s.!?…,"”]*)$/s);
     if (!body) return null;
-    const found = knownPhrase(body.replace(/\s+/g, " "), after.includes("?"));
+    const found = own(ALONE, body.toLowerCase()) || knownPhrase(body.replace(/\s+/g, " "), after.includes("?"), [...scene, phrasebook.LINES], previous);
     if (!found) return null;
     return before + (startsWithCapital(body) ? capitalize(found) : found) + after;
   }
 
   // Memecah menjadi kalimat. Keterangan "[sighs]" menjadi bagian sendiri.
+  // Titik sesudah "Mr." atau "Dr." bukan akhir kalimat.
   function sentences(text) {
-    const parts = text.split(/(?<=[\])])\s+|(?<=[.!?…]["”]?)\s+(?=["“'[(]?\p{Lu})/u);
+    const parts = text.split(/(?<=[\])])\s+|(?<=[.!?…]["”]?)(?<!\b(?:Mrs?|Ms|Dr|St|Lt|Sgt|Capt|Prof|Gen|Col|Rev)\.)\s+(?=["“'[(]?\p{Lu})/u);
     return parts.filter(Boolean);
   }
 
@@ -256,7 +276,7 @@
   const BEFORE_SUBJECT = words(
     "jika kalau bila apakah bahwa yang ketika saat karena sebab sebelum sesudah setelah sejak sampai hingga dan atau tapi " +
       "tetapi namun jadi maka agar supaya mungkin apa siapa mengapa kenapa bagaimana kapan mana sekarang nanti tadi lalu " +
-      "kemudian bukan tidak belum jangan adalah juga hanya cuma bahkan seperti ya oh hei oke baik maaf tolong biarkan biar bisa " +
+      "kemudian pikir kira lama bukan tidak belum jangan adalah juga hanya cuma bahkan seperti ya oh hei oke baik maaf tolong biarkan biar bisa " +
       "akan harus ingin mau sudah telah pernah sedang masih boleh dapat perlu itu ini sana sini situ dia mereka kami kita aku " +
       "kamu semua begitu sebagai daripada selain kecuali termasuk andai seandainya seolah meskipun walaupun sementara " +
       "selama lagi pun saja terserah tahu beri kasih beritahu halo hai tentu pasti benar memang sayangnya untungnya seharusnya " +
@@ -275,6 +295,7 @@
       "pekerjaan kerja masalah kesalahan salah esai pohon sepeda meja kursi ide rencana impian mimpi rahasia cerita keputusan pendapat urusan tugas tanggung " +
       "jawab kesempatan pernikahan pesta kopi makanan minuman kue buku surat pesan foto komputer laptop kucing anjing bayi gadis " +
       "istrinya giliran maksud tujuan alasan janji cinta kepercayaan bantuan dukungan perhatian kehidupan masa kondisi pertanyaan " +
+      "mikrofon asli kuda sapi ternak pedang perahu toko restoran loker lemari buku topi helm handuk sofa selimut bantal koper paspor tiket dokumen laporan proyek gitar gigi " +
       "jawaban permintaan tim kelas sekolah kota negara tanah kapal senjata pistol pisau"
   );
   // Kata yang boleh menyusul objek: "melihat Anda di sana" -> "melihatmu di sana".
@@ -288,7 +309,17 @@
   const PLAIN = { saya: "aku", anda: "kamu" };
   const SUFFIX = { saya: "ku", anda: "mu" };
 
-  function casual(text) {
+  // Bila kalimat Inggrisnya hanya berisi "my" tanpa "I" atau "me", setiap "saya"
+  // di terjemahannya pasti pemilik: "Pasangan saya di luar" -> "Pasanganku di luar".
+  function ownersIn(source) {
+    return {
+      saya: /\b(?:my|mine)\b/i.test(source) && !/\b(?:i|me|myself)\b/i.test(source),
+      anda: /\byours?\b/i.test(source) && !/\b(?:you|yourself)\b/i.test(source),
+    };
+  }
+
+  function casual(text, source = "") {
+    const onlyOwner = ownersIn(source);
     return text
       .replace(/-Nya\b/g, "nya")
       .replace(/\b(Anda|kau|kamu) (semua|semuanya|berdua|bertiga)\b/gi, (match, who, count, offset) =>
@@ -303,7 +334,9 @@
         const closes = !following || AFTER_OBJECT.has(following);
 
         let joined;
-        if (["menurut", "milik", "diri"].includes(previous) || OWNED.has(previous)) joined = true;
+        if (/\bseberapa $/i.test(text.slice(0, offset))) joined = false; // "seberapa yakin kamu"
+        else if (["menurut", "milik", "diri"].includes(previous) || OWNED.has(previous)) joined = true;
+        else if (onlyOwner[key] && !BEFORE_SUBJECT.has(previous) && /\p{L}{3}/u.test(before)) joined = true;
         else if (BEFORE_SUBJECT.has(previous) || /(kah|lah|nya|ku|mu)$/.test(previous)) joined = false;
         else if (previous === "di" || previous === "untuk") joined = previous === "untuk" && closes;
         else if (BEFORE_OBJECT.has(previous) || /^(pe|ke)\p{L}{3,}an$/u.test(previous)) joined = true;
@@ -312,56 +345,171 @@
         else joined = closes && !starts && before.length > 3;
         return joined ? before + SUFFIX[key] : `${before} ${PLAIN[key]}`;
       })
-      .replace(/\b(eng)?kau\b/gi, (match, prefix, offset, whole) => (startsSentence(whole, offset) ? "Kamu" : "kamu"));
+      .replace(/\bpercaya([km]u)\b/gi, (match, end) => match.slice(0, -2) + " pada" + end) // "Aku percaya padamu."
+      .replace(/\b(?:eng)?kau(lah)?\b/gi, (match, suffix = "", offset, whole) => (startsSentence(whole, offset) ? "Kamu" : "kamu") + suffix);
   }
 
   const startsSentence = (text, offset) => /(^|[.!?…:]["”]?\s|\n)[\s"“'([\-–]*$/.test(text.slice(0, offset));
 
   // ---------- Gabungan ----------
 
+  const RECENT_LINES = 8; // baris yang kalimatnya boleh dipakai sebagai sambungan
+
   // "Fair enough, I'll drive." -> "Baiklah, masuk akal," dan "I'll drive."
   // Pembuka biasa seperti "Oh," dan "Well," tidak perlu dipisah.
-  function splitOpening(sentence) {
+  function splitOpening(sentence, hints) {
     const [, first, rest] = sentence.match(/^([^,]+),\s+(\S+\s.+)$/s) || [];
     if (/^\S+n['’]t \S+\?$/.test(rest)) return null; // "You did, didn't you?"
-    const ready = first && !own(phrasebook.OPENERS, first.toLowerCase()) && known(first);
-    return ready ? { ready: ready + ",", rest: rest } : null;
+    const ready = first && !own(phrasebook.OPENERS, first.toLowerCase()) && known(first, hints);
+    if (!ready) return null;
+    // "Give it up, man, she's not interested." Panggilannya ikut kalimat pertama.
+    const [, called, tail] = rest.match(/^([^,]+),\s+(\S+\s.+)$/s) || [];
+    const name = called && own(phrasebook.VOCATIVES, called.toLowerCase());
+    return name ? { ready: `${ready}, ${name},`, rest: tail } : { ready: ready + ",", rest };
   }
 
   // Apakah kata pertamanya nama, jadi tetap huruf besar di tengah kalimat?
   const keepsCapital = (source) => /^\p{Lu}/u.test(source) && !/^I\b/.test(source);
 
-  const ACRONYMS = new Set("TV AC AS HP SD SMP SMA KTP SIM ATM DNA FBI CIA PBB PHK UGD ICU GPS USB CCTV VIP CEO WC PR NYPD IRS HIV AIDS".split(" "));
+  const ACRONYMS = new Set("TV AC AS HP SD SMP SMA KTP SIM ATM DNA FBI CIA PBB PHK UGD ICU TKP HR GPS USB CCTV VIP CEO WC PR NYPD IRS HIV AIDS".split(" "));
 
-  // Mesin kadang menulis "APA?" untuk "What?", atau lupa huruf besar di awal kalimat.
-  function tidy(translation, source) {
-    let text = translation;
-    if (!/\p{Lu}{2}/u.test(source)) text = text.replace(/\p{Lu}{2,}(?!\p{L})/gu, (word) => (ACRONYMS.has(word) ? word : word.toLowerCase()));
-    text = text.replace(/(?<!\.)([.!?]["”]? )(\p{Ll})/gu, (match, end, letter) => end + letter.toUpperCase());
-    return startsWithCapital(source) ? capitalize(text) : text;
+  const KEEPS_CAPITAL = words("Tuhan Allah Pak Bu Nak Ayah Ibu Yang Mulia Baginda Raja Ratu Nabi Alkitab Natal Tahun Baru Inggris Indonesia Amerika Prancis Spanyol Italia Rusia Cina Jepang");
+
+  // Ejaan yang sering keliru dari mesin.
+  const SPELLING = [
+    [/\b(di|ke|dari)mana\b/gi, "$1 mana"],
+    [/\bdi(sini|sana|situ|atas|bawah|dalam|luar|belakang|depan)\b/gi, "di $1"],
+    [/\b(ini|itu) adalah (?=\p{L})/giu, "$1 "], // "Ini adalah Tom." -> "Ini Tom."
+  ];
+
+  // Kalimat perintah sering diterjemahkan dengan "me-": "Mengubah arah." Hanya kata
+  // kerja di daftar ini yang dikembalikan ke bentuk perintah: "Ubah arah."
+  const COMMANDS = new Map();
+  words(
+    "amankan ambil angkat antar atur awasi baca bagikan bakar biasakan balas batalkan bawa bayar beli beri berikan bersihkan buka buang buat bunuh cari coba cuci cium " +
+      "dapatkan dengarkan dorong gali ganti gunakan hancurkan hentikan hitung hubungi ikat ikuti isi jaga jawab jatuhkan jauhi jelaskan jual kejar kembalikan " +
+      "kirim kumpulkan kunci kurangi lacak lakukan lempar lepaskan letakkan lihat lindungi lupakan masukkan masak matikan mainkan minta mulai nyalakan panggil pakai pasang " +
+      "pegang periksa pilih pindahkan potong pukul putar rekam rebut sembunyikan simpan singkirkan siapkan setel sewa selesaikan tahan tandatangani tangkap tanyakan " +
+      "tarik tembak telepon temukan temui temani tekan terima tinggalkan tulis tunjukkan turunkan tutup ubah ucapkan ulangi urus usir " +
+      "serahkan habiskan hapus bantu biarkan bayangkan buktikan catat dekati gosok hidupkan ingat ingatkan jalankan jemput katakan keluarkan kenakan keringkan keraskan " +
+      "lanjutkan lewati maafkan naikkan nikmati pastikan pesan peluk pikirkan pinjamkan rapikan rasakan robek sampaikan sebutkan sentuh siram taruh tandai tawarkan tonton " +
+      "tuangkan turuti undang usap cicipi laporkan redupkan bungkus dorong seret"
+  ).forEach((verb) => {
+    const melted = { k: "meng", p: "mem", t: "men", s: "meny" }[verb[0]];
+    const prefix = /^[aiueogh]/.test(verb) ? "meng" : /^[bf]/.test(verb) ? "mem" : /^[djcz]/.test(verb) ? "men" : "me";
+    COMMANDS.set(melted ? melted + verb.slice(1) : prefix + verb, verb);
+  });
+  words("perhatikan perlihatkan percepat perkenalkan pertimbangkan percayai").forEach((verb) => COMMANDS.set("mem" + verb, verb));
+  COMMANDS.set("mempertahankan", "pertahankan").set("memperbaiki", "perbaiki").set("memperlambat", "perlambat");
+
+  // "Then keep it." -> "Kalau begitu, simpan saja." Bukan "Then he left."
+  const THEN = /^then (?!(?:he|she|it|they|the|a|an|this|that|these|those|one|everything|everyone|everybody|someone|somebody|my|his|her|their|our|your|why|how|what|who|where|when|came|again)\b|(?!I\b)(?-i:\p{Lu}))(?:(?:i|we|you)(?:'ll|'d| will| can| can't| should| must| have| need| had better|'ve got|'re| are|'m| am)\b|(?!(?:i|we|you)\b))/iu;
+  const then = (translation, source) =>
+    THEN.test(source) ? translation.replace(/^(?:kemudian|lalu|maka),? /i, "Kalau begitu, ") : translation;
+
+  // "Says he didn't." bukan perintah; "Pass the ball." perintah.
+  const NOT_COMMAND = /^[^\p{L}]*(?:to|i|you|he|she|we|they|it|\p{L}+ing|\p{L}+[^su\P{L}]s|(?!need|feed|speed)\p{L}{2,}ed)\b(?!')/iu;
+  // "Don't be polite. Pick something." -> kalimat kedua juga diperiksa.
+  function command(translation, source) {
+    const [spoken, translated] = [sentences(source), translation.split(/(?<=[.!?…]["”]?)\s+/)];
+    if (spoken.length === 1 || spoken.length !== translated.length) return commandOne(translation, spoken[0] || source);
+    return translated.map((sentence, index) => commandOne(sentence, spoken[index])).join(" ");
   }
 
+  function commandOne(translation, source) {
+    if (NOT_COMMAND.test(source)) return translation;
+    return translation.replace(/(?<=^(?:Kalau begitu, )?)\p{L}+/gu, (word, offset, whole) => {
+      if (!offset && whole.startsWith("Kalau begitu, ")) return word;
+      const bare = word.toLowerCase().replace(/nya$/, "");
+      const verb = COMMANDS.get(word.toLowerCase()) || COMMANDS.get(bare);
+      if (!verb) return word;
+      const object = COMMANDS.has(word.toLowerCase()) ? "" : /\b(?:him|her)\b/i.test(source) ? " dia" : " itu"; // "Mengikutinya." -> "Ikuti dia."
+      return (startsWithCapital(word) ? capitalize(verb) : verb) + object;
+    });
+  }
+
+  // "Duduk, tolong." -> "Tolong duduk." dan "Tolong beri garam, tolong." -> cukup satu.
+  function please(translation, source) {
+    if (/^tolong\b/i.test(translation)) return translation.replace(/, tolong(?=[.,!?]|$)/i, "");
+    if (/^[^\p{L}]*(?:yes|no|yeah|oh|i|i'\w+|you|he|she|we|they|it|what|who|where|why|how|can|could|will|would|may|if)\b/i.test(source)) return translation;
+    const [, first, rest] = translation.match(/^([^,.?!]+), tolong((?:, \p{Lu}\p{L}*(?: \p{Lu}\p{L}*)?)?[.!]?)$/u) || [];
+    if (!first) return translation;
+    return "Tolong " + (source.includes(first.split(" ")[0]) ? first : first.replace(/\p{L}/u, (letter) => letter.toLowerCase())) + rest;
+  }
+
+  // Mesin kadang menulis "APA?" untuk "What?", atau lupa huruf besar di awal kalimat.
+  function tidy(translation, source, active = []) {
+    const isOld = active.includes("western") || active.includes("royal");
+    let text = translation;
+    if (!/\p{Lu}{2}/u.test(source)) text = text.replace(/\p{Lu}{2,}(?!\p{L})/gu, (word) => (ACRONYMS.has(word) ? word : word.toLowerCase()));
+    text = SPELLING.reduce((result, [wrong, right]) => result.replace(wrong, right), text);
+    if (/\bMr\b/.test(source)) text = text.replace(/\b(?:Tn\.?|Mr\.?|Tuan) (?=\p{Lu})/gu, isOld ? "Tuan " : "Pak ");
+    if (/\bM(?:r)?s\b/.test(source)) text = text.replace(/\b(?:Ny\.?|Mrs\.?|Ms\.?|Nyonya|Nona) (?=\p{Lu})/gu, isOld ? "Nyonya " : "Bu ");
+    // Huruf besar yang tidak ada alasannya: "Apakah kamu Marah?"
+    if (!/(?<=[\p{Ll}\d,;:'] )(?!I\b)\p{Lu}/u.test(source) && !/\p{Lu}{2}/u.test(source)) {
+      text = text.replace(/(?<=\p{L} )(\p{Lu})(\p{Ll}+)/gu, (word, first, rest) =>
+        KEEPS_CAPITAL.has(word) || source.includes(word) ? word : first.toLowerCase() + rest
+      );
+    }
+    // Nama yang kehilangan huruf besarnya: "Bagaimana dengan novak?"
+    for (const [name] of source.matchAll(/(?<=[\p{Ll},] )\p{Lu}\p{Ll}{2,}/gu)) {
+      if (!text.includes(name)) text = text.replace(new RegExp(`(?<!\\p{L})${name}(?!\\p{L})`, "giu"), name);
+    }
+    text = text.replace(/(?<!\.)([.!?]["”]? )(\p{Ll})/gu, (match, end, letter) => end + letter.toUpperCase());
+    text = text.replace(/, (ayah|ibu|nenek|kakek|paman|bibi|dokter|detektif|kapten|sersan|letnan|profesor|hakim)(?=[.,?!]|$)/g, (all, who) => ", " + capitalize(who)); // sapaan
+    if (/\bplease\b/i.test(source)) text = please(text, source);
+    if (/^[^\p{L}]*\d/u.test(text)) return text;
+    if (startsWithCapital(source)) return capitalize(text);
+    // Sambungan dari baris sebelumnya: "because I was afraid." tetap huruf kecil.
+    const [firstWord] = text.match(/\p{L}+/u) || [""];
+    return source.includes(firstWord) ? text : text.replace(/\p{L}/u, (letter) => letter.toLowerCase());
+  }
+
+  const withoutDash = (turn) => turn.replace(/^[-–]\s*/, "");
+  // Baris yang belum selesai, disambung baris berikutnya: "I never told him"
+  const isUnfinished = (sentence) => /[\p{L}\d,;'’]$/u.test(sentence) && /\p{Ll}/u.test(sentence);
+
   // Menerjemahkan satu kalimat atau lebih. ask(teks) = mesin terjemahan.
+  // recent: baris-baris sebelumnya, yang terbaru di belakang.
+  // local(teks): mesin di komputer ini, untuk membaca kalimat sebelumnya (lihat
+  // nearby.js). Tanpa ini, tiap kalimat diterjemahkan sendirian.
   // Mengembalikan null bila mesin belum bisa menerjemahkan.
-  async function translate(text, ask) {
-    // Kalimat yang tidak dikenal dan berurutan dikirim bersama, supaya
-    // mesin tetap melihat hubungannya.
+  async function translate(text, ask, recent = [], local = null) {
+    const active = context.topics([...recent, text]);
+    const scene = context.linesFor(active);
+    const familiar = context.familiarNames([...recent, text]);
+    let previous = recent.length ? sentences(withoutDash(recent.at(-1).split("\n").at(-1))).at(-1) || "" : "";
+    let unfinished = isUnfinished(previous) ? previous : "";
+    const before = recent.slice(-RECENT_LINES).flatMap((line) => line.split("\n").flatMap((turn) => sentences(withoutDash(turn)))).filter((sentence) => !captions.isCaption(sentence));
+
+    // Tanpa mesin lokal, kalimat yang berurutan dikirim bersama supaya tidak
+    // banyak permintaan online. "I just... I mean it." juga tidak dipisah.
+    const continues = (last) => last && last.ready === null && (!local || /(?:\.{3}|…)$/.test(last.source));
     const pieces = [];
     sentences(text).forEach((sentence) => {
-      const ready = known(sentence);
-      const opening = ready === null && splitOpening(sentence);
+      const hints = { scene, previous };
+      // Nama yang dipanggil sendirian: "Danny!" Mesin sering salah mengira itu kata biasa.
+      const ready = captions.caption(sentence, active) || (context.isName(sentence, familiar) ? sentence : known(sentence, hints));
+      const opening = ready === null && splitOpening(sentence, hints);
       const last = pieces[pieces.length - 1];
-      if (opening) pieces.push({ ready: opening.ready }, { source: opening.rest, ready: null, inside: true });
-      else if (ready === null && last && last.ready === null) last.source += " " + sentence;
-      else pieces.push({ source: sentence, ready });
+      if (opening) pieces.push({ ready: opening.ready }, { source: opening.rest, ready: null, inside: true, before: [...before], unfinished: "" });
+      else if (ready === null && continues(last)) last.source += " " + sentence;
+      else pieces.push({ source: sentence, ready, before: [...before], unfinished });
+      previous = sentence;
+      unfinished = "";
+      if (!captions.isCaption(sentence)) before.push(sentence);
     });
 
     const translated = await Promise.all(
-      pieces.map(async ({ source, ready, inside }) => {
+      pieces.map(async ({ source, ready, inside, before: earlier, unfinished: start }) => {
         if (ready !== null) return ready;
-        const answer = await ask(plain(source));
+        const clear = plain(context.clarify(source, active));
+        // "[call bell ringing]" bukan ucapan, jadi tidak disambung dengan ucapan.
+        const inScene = (sentence) => captions.isCaption(source) ? ask(sentence) : nearby.translate(sentence, { ask, local, before: earlier, unfinished: start, tidy: (result) => casual(result, sentence) });
+        const answer = await context.keepNames(clear, inScene, familiar);
         if (!answer) return null;
-        const result = tidy(casual(answer), source);
+        const right = context.inclusive(context.correct(command(then(answer, clear), clear), clear, active), local ? text : source, active);
+        const result = tidy(casual(context.things(right, source, recent), source), source, active);
         return inside && !keepsCapital(source) ? result.replace(/\p{L}/u, (letter) => letter.toLowerCase()) : result;
       })
     );

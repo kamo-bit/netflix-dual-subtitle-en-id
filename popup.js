@@ -8,7 +8,7 @@
 
   // ---------- Pengaturan ----------
 
-  const SWITCHES = ["enabled", "studyMode", "blurTranslation", "autoPause", "showExpressions", "onlineFallback"];
+  const SWITCHES = ["enabled", "studyMode", "blurTranslation", "autoPause", "showExpressions", "sceneModel", "onlineFallback"];
 
   function showSettings(settings) {
     for (const id of SWITCHES) $(id).checked = settings[id];
@@ -93,11 +93,28 @@
     return `${main} ${online}`;
   }
 
+  function describeModel({ model, modelProgress, modelFailed }) {
+    const percent = Math.floor((modelProgress || 0) * 100);
+    const text = {
+      checking: "sedang diperiksa",
+      "needs-click": modelFailed ? "gagal diunduh" : "belum diunduh",
+      downloading: percent >= 100 ? "sedang disiapkan" : `mengunduh, ${percent}%`,
+      loading: "sedang dimuat",
+      ready: "menyala",
+      paused: "istirahat sebentar karena gagal atau terlalu lambat",
+      unavailable: "tidak didukung di komputer ini",
+    }[model];
+    return text ? `Pembaca adegan: ${text}.` : "";
+  }
+
   async function showStatus() {
     const state = $("enabled").checked ? await askTab({ type: "nds-status" }) : null;
     $("subtitleStatus").textContent = $("enabled").checked ? describeSubtitle(state) : "Ekstensi sedang dimatikan.";
     $("engineStatus").textContent = state && state.playing ? describeEngine(state) : "";
-    $("showActivation").hidden = !(state && state.reading && state.status === "needs-click");
+    $("modelStatus").textContent = state && state.playing ? describeModel(state) : "";
+    const needsClick = state && (state.status === "needs-click" || state.model === "needs-click");
+    $("showActivation").hidden = !(state && state.reading && needsClick);
+    $("showActivation").textContent = state && state.status !== "needs-click" ? "Tampilkan tombol unduh" : "Tampilkan tombol aktivasi";
     $("showHistory").hidden = !(state && state.reading);
   }
 

@@ -62,6 +62,7 @@
   <div class="status" role="status">
     <p id="subtitleStatus">Memeriksa…</p>
     <p id="engineStatus" class="muted"></p>
+    <p id="modelStatus" class="muted"></p>
     <button type="button" id="showActivation" hidden>Tampilkan tombol aktivasi</button>
     <button type="button" id="showHistory" title="Buka riwayat dialog, atau tekan H saat menonton" hidden>Riwayat (H)</button>
   </div>
@@ -90,6 +91,12 @@
         <span class="muted">Arti phrasal verb dan idiom di bawah subtitle.</span>
       </label>
       <input type="checkbox" id="showExpressions">
+    </div>
+    <div class="row">
+      <label for="sceneModel">Pembaca adegan
+        <span class="muted">Menebak arti kata dari adegannya dengan Gemini Nano. Tombol unduhnya (sekitar 4 GB) muncul di atas video.</span>
+      </label>
+      <input type="checkbox" id="sceneModel">
     </div>
     <div class="row center">
       <label for="position">Letak terjemahan</label>

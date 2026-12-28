@@ -19,13 +19,17 @@
   const ONLINE_PAUSE = { quota: 60 * 60 * 1000, network: 30 * 1000 };
 
   // askOnline(text) -> { ok: true, text } atau { ok: false, reason: "quota" | "network" }
-  // polish(kalimat, translate): merapikan terjemahan satu kalimat (lihat wording.js).
+  // polish(kalimat, translate, sebelumnya, local): merapikan terjemahan satu kalimat (lihat wording.js).
+  // local adalah mesin di komputer ini saja, atau null bila belum siap.
+  // clarify(kalimat, sebelumnya): kalimat Inggris yang lebih jelas menurut adegannya, atau null
+  // (lihat rewriter.js). Hanya dipakai bersama mesin di komputer ini.
   function createEngine({
     api = globalThis.Translator,
     askOnline,
     onChange = () => {},
     now = Date.now,
     polish = (sentence, ask) => ask(sentence),
+    clarify = async () => null,
   }) {
     const cache = new Map(); // jawaban mesin
     const lines = new Map(); // baris subtitle yang sudah jadi
@@ -117,14 +121,25 @@
       return null;
     }
 
+    // Tunggu pemeriksaan awal, supaya baris pertama tidak dikirim ke layanan
+    // online padahal komputer ini sebenarnya bisa menerjemahkan sendiri.
+    const isChecking = () => status === "checking" && starting;
+    async function checked() {
+      await Promise.race([starting, new Promise((resolve) => setTimeout(resolve, START_LIMIT))]);
+    }
+
+    // Percobaan tambahan untuk membaca kalimat sebelumnya. Baris film sebelumnya
+    // ikut di dalamnya, jadi tidak pernah dikirim ke layanan online.
+    async function translateLocal(text) {
+      if (cache.has(text)) return cache.get(text);
+      if (!translator) return null;
+      return translator.translate(text).catch(() => null);
+    }
+
     // Terjemahan mesin apa adanya, atau null bila belum bisa.
     async function translate(text) {
       if (cache.has(text)) return remember(cache, text, cache.get(text));
-      // Tunggu pemeriksaan awal, supaya baris pertama tidak dikirim ke layanan
-      // online padahal komputer ini sebenarnya bisa menerjemahkan sendiri.
-      if (status === "checking" && starting) {
-        await Promise.race([starting, new Promise((resolve) => setTimeout(resolve, START_LIMIT))]);
-      }
+      if (isChecking()) await checked();
       if (translator) {
         try {
           return remember(cache, text, await translator.translate(text));
@@ -146,32 +161,42 @@
 
     // Dialog dua orang ("- Hai.\n- Halo.") diterjemahkan satu per satu, supaya
     // hasilnya tetap satu baris untuk tiap orang.
-    async function translateTurns(text) {
+    async function translateTurns(text, recent) {
+      if (isChecking()) await checked();
+      const local = translator ? translateLocal : null;
+      const all = text.split("\n");
       const turns = await Promise.all(
-        text.split("\n").map(async (turn) => {
+        all.map(async (turn, index) => {
           const [, dash, sentence] = turn.match(/^([-–]\s*)?(.*)$/);
-          const translation = await polish(sentence, translate);
+          const before = [...recent, ...all.slice(0, index)];
+          const clearer = local && (await clarify(sentence, before));
+          const translation = await polish(clearer || sentence, translate, before, local);
           return translation && (dash ? "- " : "") + translation;
         })
       );
-      return turns.every(Boolean) ? remember(lines, text, turns.join("\n")) : null;
+      return turns.every(Boolean) ? remember(lines, lineKey(text, recent), turns.join("\n")) : null;
     }
+
+    // Baris yang sama bisa berbeda terjemahannya bila baris sebelumnya berbeda.
+    const lineKey = (text, recent) => [...recent, text].join("\n\n");
 
     async function runQueue() {
       if (running || !waiting) return;
       running = true;
-      const { text, resolve } = waiting;
+      const { text, recent, resolve } = waiting;
       waiting = null;
-      resolve(await translateTurns(text));
+      resolve(await translateTurns(text, recent));
       running = false;
       runQueue();
     }
 
-    function translateLine(text) {
-      if (lines.has(text)) return Promise.resolve(remember(lines, text, lines.get(text)));
+    // recent: baris-baris sebelumnya, yang terbaru di belakang.
+    function translateLine(text, recent = []) {
+      const key = lineKey(text, recent);
+      if (lines.has(key)) return Promise.resolve(remember(lines, key, lines.get(key)));
       return new Promise((resolve) => {
         if (waiting) waiting.resolve(null);
-        waiting = { text, resolve };
+        waiting = { text, recent, resolve };
         runQueue();
       });
     }

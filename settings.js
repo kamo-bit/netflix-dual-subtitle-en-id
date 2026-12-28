@@ -9,6 +9,7 @@
     autoPause: false, // video berhenti setelah tiap baris
     position: "below", // "below" atau "above"
     fontSize: 28,
+    sceneModel: false, // Gemini Nano memperjelas kalimat menurut adegannya
     onlineFallback: true, // pakai MyMemory bila terjemahan di komputer belum siap
   };
   const FONT_SIZE = { min: 18, max: 44 };

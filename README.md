@@ -33,6 +33,7 @@ Klik ikon ekstensi di pojok kanan atas Chrome untuk membuka pengaturan:
 | Mode buram | Terjemahan dan arti ungkapan tersamar, supaya kamu membaca bahasa Inggrisnya dulu. Arahkan kursor ke terjemahan, atau tekan tombol **B**, untuk membukanya. Baris berikutnya tersamar lagi. |
 | Jeda otomatis | Video berhenti setelah tiap baris dialog, dan barisnya tetap tampil. Tekan **Spasi** atau klik **Lanjut** untuk meneruskan. Selama fitur ini menyala, setiap kata bisa diklik seperti di Mode belajar. |
 | Petunjuk ungkapan | Menampilkan atau menyembunyikan arti phrasal verb dan idiom. |
+| Pembaca adegan | Menebak arti kata dari adegannya dengan Gemini Nano, model bahasa di dalam Chrome. Awalnya mati. Lihat [Pembaca adegan](#pembaca-adegan). |
 | Letak terjemahan | Di bawah atau di atas subtitle Inggris. |
 | Ukuran huruf | 18 sampai 44 px. Di layar besar, huruf ikut membesar seperti subtitle Netflix. |
 | Terjemahan online cadangan | Memakai MyMemory selama terjemahan di komputer belum siap. Klik tulisannya untuk mematikannya atau mengisi email. |
@@ -64,13 +65,44 @@ Ada dialog yang terlewat? Tekan **H** saat menonton. Video berhenti dan 20 baris
 
 ## Terjemahan yang dirapikan
 
-Mesin terjemahan Chrome sering menerjemahkan ungkapan kata per kata, dan berganti-ganti antara "Anda" dan "kamu". Ekstensi ini membantunya dengan tiga cara:
+Mesin terjemahan Chrome sering menerjemahkan ungkapan kata per kata, berganti-ganti antara "Anda" dan "kamu", dan hanya melihat satu kalimat tanpa tahu adegannya. Ekstensi ini membantunya dengan cara berikut.
+
+Merapikan bahasanya:
 
 - **Ucapan pendek** yang umum memakai terjemahan yang sudah ditulis tangan: "My bad." menjadi "Salahku."
 - **Ungkapan di dalam kalimat** diganti dulu dengan bahasa Inggris yang lugas, baru diterjemahkan. "He ripped you off" dibaca mesin sebagai "He cheated you", sehingga hasilnya "Dia menipumu".
 - **Sapaan** selalu memakai aku dan kamu.
 
+Membaca adegannya, dari 20 baris terakhir (paling lama 3 menit):
+
+- **Kata bermakna ganda** mengikuti jenis adegan. "The plates are fake." di adegan polisi berarti pelat nomor, bukan piring.
+- **Jawaban pendek** mengikuti pertanyaannya. "I did." menjadi "Aku." sesudah "Who wrote this?", tetapi "Ya." sesudah "Did you lock the door?".
+- **Kami dan kita** dibedakan. "We're running out of time." menjadi "Kita kehabisan waktu."
+- **"They" untuk benda** menjadi "itu", bukan "mereka".
+- **Nama orang** tidak ikut diterjemahkan. "Where's Hope?" tetap menyebut Hope, bukan "Harapan".
+- **Keterangan suara** seperti "[door creaks]" diterjemahkan dari daftar tersendiri: "[pintu berderit]".
+
+- **Kalimat sebelumnya** ikut dibaca mesinnya. "He's by the bank." sesudah "Did you check the river?" menjadi "Dia di tepi sungai." Arti baru hanya dipakai kalau beberapa cara membacanya sepakat.
+- **Kalimat yang terpotong dua baris** diterjemahkan sebagai satu kalimat, lalu dibagi lagi.
+
+Baris sebelumnya hanya dibaca di komputermu, dan tidak disimpan. Kalau terjemahannya memakai layanan online, kalimat sebelumnya tidak ikut dikirim untuk ini.
+
 Subtitle Inggris dan petunjuk ungkapan tetap menampilkan kalimat aslinya.
+
+### Pembaca adegan
+
+Pilihan ini memakai Gemini Nano untuk mengganti kata Inggris yang bisa disalahartikan, sebelum kalimatnya diterjemahkan. "Then you're both in the soup." dibaca sebagai "Then you're both in trouble", sehingga hasilnya "Kalau begitu, kalian berdua dalam masalah", bukan "berada di dalam sup".
+
+1. Nyalakan **Pembaca adegan** di popup ekstensi.
+2. Putar film. Saat subtitle muncul, klik **Unduh** di bagian atas layar. Chrome mengunduh sekitar 4 GB, satu kali saja. Kamu bisa sambil menonton.
+3. Popup menampilkan "Pembaca adegan: menyala" kalau sudah siap. Setiap kali film dibuka, modelnya perlu sekitar 10 detik untuk dimuat.
+
+Yang perlu diketahui:
+
+- Terjemahan muncul kira-kira setengah detik lebih lambat. Kalau modelnya butuh lebih dari 1,2 detik, kalimat aslinya yang diterjemahkan. Kalau itu terjadi tiga kali berturut-turut, pembaca adegan beristirahat lima menit.
+- Selama menonton, modelnya memakai sekitar 3 GB memori kartu grafis dan 1,4 GB RAM. Memorinya dilepas satu menit sesudah film ditutup.
+- Tebakannya kadang salah, misalnya "boot" pada kaki yang cedera dibaca sebagai bagasi mobil. Dalam uji dengan 520 baris dialog karangan, 100 baris berubah: sekitar 56 menjadi lebih baik, 28 lebih buruk, dan sisanya sama saja.
+- Tidak semua komputer didukung. Chrome meminta kartu grafis dengan memori lebih dari 4 GB, atau RAM 16 GB dengan prosesor 4 inti, dan 22 GB ruang kosong.
 
 ## Latihan kata
 
@@ -94,6 +126,7 @@ Kata yang sudah ada di daftar tidak menjadi ganda. File yang pernah disimpan ula
 
 - Sesudah **Aktifkan terjemahan** berhasil: diterjemahkan di komputermu, tidak dikirim ke mana-mana.
 - Sebelum itu, atau kalau Chrome tidak mendukung: teks subtitle dikirim ke layanan MyMemory. Matikan **Terjemahan online cadangan** kalau tidak mau.
+- Pembaca adegan juga bekerja di komputermu. Hasilnya tidak pernah dikirim ke layanan online.
 - Pengucapan memakai suara yang ada di komputermu, jadi teksnya tidak dikirim ke mana-mana.
 - Riwayat dialog hanya diingat selama filmnya terbuka dan tidak disimpan.
 - Email di pengaturan boleh kosong. Kalau diisi, email disimpan di komputer ini dan ikut dikirim ke MyMemory untuk jatah yang lebih besar.
@@ -101,7 +134,8 @@ Kata yang sudah ada di daftar tidak menjadi ganda. File yang pernah disimpan ula
 
 ## Batasan
 
-- Terjemahan mesin bisa salah, terutama untuk candaan dan kalimat yang bergantung pada adegannya.
+- Terjemahan mesin masih sering salah, terutama untuk candaan, istilah khusus (kasino, rumah sakit, bengkel), dan kata yang artinya hanya jelas dari gambarnya. Mesinnya kecil dan tidak mengerti ceritanya; ia hanya terbantu oleh beberapa kalimat sebelumnya.
+- Jenis adegan ditebak dari kata-kata di dialognya. Tebakannya bisa keliru, dan baris-baris pertama sesudah film dibuka atau digeser belum punya petunjuk.
 - Sapaannya selalu aku dan kamu, juga di adegan resmi seperti ruang sidang atau istana.
 - Ungkapan yang dipakai dalam arti harfiah kadang tetap dianggap ungkapan, jadi terjemahannya bisa meleset.
 - Ungkapan dikenali dari kamus berisi 5.529 entri. Yang tidak ada di kamus tidak ditandai, dan yang ditandai kadang keliru.
@@ -121,6 +155,8 @@ Kata yang sudah ada di daftar tidak menjadi ganda. File yang pernah disimpan ula
 | Tidak ada terjemahan sama sekali | Muat ulang Netflix, pastikan subtitle English aktif, lalu klik ikon ekstensi dan baca statusnya. |
 | Tombol **Aktifkan terjemahan** sudah ditutup | Klik ikon ekstensi, lalu **Tampilkan tombol aktivasi**. |
 | Paket bahasa gagal diunduh | Periksa internet dan sisa ruang penyimpanan. Chrome meminta sekitar 22 GB ruang kosong untuk fitur ini. |
+| Tombol **Unduh** pembaca adegan sudah ditutup | Klik ikon ekstensi, lalu **Tampilkan tombol unduh**. |
+| "Pembaca adegan: tidak didukung di komputer ini" | Perbarui Chrome, dan pastikan ada 22 GB ruang kosong. Kalau tetap tidak bisa, matikan saja; terjemahan biasa tetap jalan. |
 | "Komputer ini belum punya suara bahasa Inggris" | Di Windows, buka Settings, lalu Time & language, lalu Speech, dan tambahkan suara English (United States). Setelah itu tutup dan buka lagi Chrome. |
 | "Jatah terjemahan online hari ini sudah habis" | Aktifkan terjemahan di komputer, atau tunggu besok. |
 
