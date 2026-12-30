@@ -11,6 +11,18 @@ Proyek ini tidak dibuat, didukung, atau berafiliasi dengan Netflix.
 
 ## Cara pasang
 
+1. Buka [Subtitle Ganda EN–ID untuk Netflix di Chrome Web Store](https://chromewebstore.google.com/detail/coginfckjdbpehcfcpjdponpjipgiibl) dengan Chrome di komputer.
+2. Klik **Add to Chrome**, lalu **Add extension**.
+3. Kalau Netflix sudah terbuka, muat ulang halamannya (F5).
+
+Chrome memperbarui ekstensinya sendiri setiap ada versi baru di toko.
+
+Kalau sebelumnya kamu memasangnya dari folder, [cadangkan dulu katamu](#mencadangkan-dan-memindahkan-kata), lalu matikan ekstensi yang lama. Kalau keduanya menyala, terjemahannya bisa muncul dobel.
+
+### Memasang dari kode sumber
+
+Cara ini untuk yang ingin mengubah kodenya atau mencoba versi yang belum ada di toko.
+
 1. Di halaman GitHub ini, klik **Code**, lalu **Download ZIP**. Ekstrak hasilnya ke tempat yang tetap.
 2. Buka `chrome://extensions` di Chrome.
 3. Nyalakan **Developer mode** di kanan atas.
